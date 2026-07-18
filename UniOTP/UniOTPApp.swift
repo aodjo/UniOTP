@@ -12,7 +12,7 @@ import SwiftData
 struct UniOTPApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Item.self,
+            OTPAccount.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
@@ -25,7 +25,7 @@ struct UniOTPApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            AccountListView()
         }
         .modelContainer(sharedModelContainer)
     }
