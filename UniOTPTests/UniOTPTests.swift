@@ -98,16 +98,43 @@ struct UniOTPTests {
         #expect(OTPAuthURI(string: "otpauth://totp/NoSecret?issuer=Test") == nil)
     }
 
+    // MARK: - Keychain
+
+    @Test func keychainRoundTrips() throws {
+        let id = "unit-test-\(UUID().uuidString)"
+        let secret = Data("12345678901234567890".utf8)
+
+        try KeychainStore.save(secret, id: id)
+        #expect(KeychainStore.load(id: id) == secret)
+
+        KeychainStore.delete(id: id)
+        #expect(KeychainStore.load(id: id) == nil)
+    }
+
+    @Test func keychainOverwritesExistingSecret() throws {
+        let id = "unit-test-\(UUID().uuidString)"
+        defer { KeychainStore.delete(id: id) }
+
+        try KeychainStore.save(Data([0x01]), id: id)
+        try KeychainStore.save(Data([0x02, 0x03]), id: id)
+        #expect(KeychainStore.load(id: id) == Data([0x02, 0x03]))
+    }
+
     // MARK: - Model
 
-    @Test func accountProducesCodeFromURI() throws {
-        let uri = try #require(OTPAuthURI(string:
-            "otpauth://totp/Test:me?secret=JBSWY3DPEHPK3PXP&digits=6&period=30"
-        ))
-        let account = OTPAccount(uri: uri)
-        let code = account.code(at: Date(timeIntervalSince1970: 0))
-        let allDigits = code.allSatisfy { $0.isNumber }
-        #expect(code.count == 6)
-        #expect(allDigits)
+    @Test func accountReadsSecretFromKeychain() throws {
+        let id = "unit-test-\(UUID().uuidString)"
+        try KeychainStore.save(sha1Seed, id: id)
+        defer { KeychainStore.delete(id: id) }
+
+        let account = OTPAccount(issuer: "Test", account: "me", secretID: id, digits: 8, period: 30)
+        // Reuses an RFC 6238 vector to prove the model reads the real secret back.
+        #expect(account.code(at: Date(timeIntervalSince1970: 59)) == "94287082")
+    }
+
+    @Test func accountShowsPlaceholderWhenSecretMissing() {
+        let account = OTPAccount(issuer: "Test", account: "me", secretID: "does-not-exist", digits: 6)
+        let code = account.code()
+        #expect(code == "••••••")
     }
 }

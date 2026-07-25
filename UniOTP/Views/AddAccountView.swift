@@ -25,12 +25,29 @@ struct AddAccountView: View {
     @State private var errorMessage: String?
     @State private var showingScanner = false
 
+    private var trimmedIssuer: String {
+        issuer.trimmingCharacters(in: .whitespaces)
+    }
+
+    private var trimmedAccount: String {
+        account.trimmingCharacters(in: .whitespaces)
+    }
+
     private var trimmedSecret: String {
         secret.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var hasDisplayName: Bool {
+        containsDisplayName(issuer: trimmedIssuer, account: trimmedAccount)
+    }
+
+    private var isSecretValid: Bool {
+        !trimmedSecret.isEmpty
+            && Base32.decode(trimmedSecret)?.isEmpty == false
+    }
+
     private var canSave: Bool {
-        !trimmedSecret.isEmpty && Base32.decode(trimmedSecret) != nil
+        hasDisplayName && isSecretValid
     }
 
     var body: some View {
@@ -41,6 +58,11 @@ struct AddAccountView: View {
                         .textFieldAutocapitalizationWords()
                     TextField("Account (e.g. you@example.com)", text: $account)
                         .textInputAutocapitalizationNever()
+                    if !hasDisplayName && !trimmedSecret.isEmpty {
+                        Label("Enter an issuer or account name.", systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
                 } header: {
                     Text("Account")
                 }
@@ -50,7 +72,7 @@ struct AddAccountView: View {
                         .textInputAutocapitalizationNever()
                         .disableAutocorrection(true)
                         .font(.system(.body, design: .monospaced))
-                    if !trimmedSecret.isEmpty && !canSave {
+                    if !trimmedSecret.isEmpty && !isSecretValid {
                         Label("Not a valid Base32 secret", systemImage: "exclamationmark.triangle")
                             .font(.caption)
                             .foregroundStyle(.red)
@@ -122,26 +144,34 @@ struct AddAccountView: View {
     }
 
     private func save() {
-        guard let secretData = Base32.decode(trimmedSecret), !secretData.isEmpty else {
-            errorMessage = "The secret could not be decoded."
+        guard hasDisplayName else {
+            errorMessage = String(localized: "Enter an issuer or account name.")
             return
         }
-        let newAccount = OTPAccount(
-            issuer: issuer.trimmingCharacters(in: .whitespaces),
-            account: account.trimmingCharacters(in: .whitespaces),
-            secret: secretData,
-            algorithm: algorithm,
-            digits: digits,
-            period: period,
-            sortIndex: nextSortIndex()
-        )
-        modelContext.insert(newAccount)
-        dismiss()
+        guard let secretData = Base32.decode(trimmedSecret), !secretData.isEmpty else {
+            errorMessage = String(localized: "The secret could not be decoded.")
+            return
+        }
+        do {
+            try OTPAccount.create(
+                secret: secretData,
+                issuer: trimmedIssuer,
+                account: trimmedAccount,
+                algorithm: algorithm,
+                digits: digits,
+                period: period,
+                sortIndex: nextSortIndex(),
+                in: modelContext
+            )
+            dismiss()
+        } catch {
+            errorMessage = String(localized: "Couldn't securely store the secret. \(error.localizedDescription)")
+        }
     }
 
     private func pasteFromClipboard() {
         guard let pasted = Clipboard.paste() else {
-            errorMessage = "Clipboard is empty."
+            errorMessage = String(localized: "Clipboard is empty.")
             return
         }
         applyURI(from: pasted)
@@ -153,13 +183,25 @@ struct AddAccountView: View {
 
     private func applyURI(from string: String) {
         guard let uri = OTPAuthURI(string: string) else {
-            errorMessage = "That is not a valid otpauth:// link."
+            errorMessage = String(localized: "That is not a valid otpauth:// link.")
+            return
+        }
+        guard containsDisplayName(issuer: uri.issuer, account: uri.account) else {
+            errorMessage = String(localized: "Enter an issuer or account name.")
             return
         }
         // Import directly rather than pre-filling, since scanned/pasted URIs are complete.
-        let newAccount = OTPAccount(uri: uri, sortIndex: nextSortIndex())
-        modelContext.insert(newAccount)
-        dismiss()
+        do {
+            try OTPAccount.create(uri: uri, sortIndex: nextSortIndex(), in: modelContext)
+            dismiss()
+        } catch {
+            errorMessage = String(localized: "Couldn't securely store the secret. \(error.localizedDescription)")
+        }
+    }
+
+    private func containsDisplayName(issuer: String, account: String) -> Bool {
+        !issuer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 

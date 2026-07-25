@@ -7,26 +7,129 @@
 
 import SwiftUI
 import SwiftData
+import LocalAuthentication
 
 @main
 struct UniOTPApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isUnlocked = false
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             OTPAccount.self,
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+
+        // Account metadata syncs across the user's devices via CloudKit; the
+        // secrets themselves ride iCloud Keychain (see KeychainStore).
+        let cloudConfiguration = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: false,
+            cloudKitDatabase: .automatic
+        )
 
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            return try ModelContainer(for: schema, configurations: [cloudConfiguration])
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            // Fall back to a local-only store so the app still works when
+            // CloudKit is unavailable (e.g. no iCloud account signed in).
+            let localConfiguration = ModelConfiguration(
+                schema: schema,
+                isStoredInMemoryOnly: false,
+                cloudKitDatabase: .none
+            )
+            do {
+                return try ModelContainer(for: schema, configurations: [localConfiguration])
+            } catch {
+                fatalError("Could not create ModelContainer: \(error)")
+            }
         }
     }()
 
     var body: some Scene {
         WindowGroup {
-            AccountListView()
+            Group {
+                if isUnlocked {
+                    AccountListView()
+                } else {
+                    LockScreenView(isUnlocked: $isUnlocked)
+                }
+            }
+            .onChange(of: scenePhase) { oldPhase, newPhase in
+                if newPhase == .background {
+                    isUnlocked = false
+                }
+            }
         }
         .modelContainer(sharedModelContainer)
+    }
+}
+
+struct LockScreenView: View {
+    @Binding var isUnlocked: Bool
+    @State private var errorMsg: String?
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 80))
+                .foregroundColor(.accentColor)
+                .padding(.bottom, 8)
+
+            Text(String(localized: "UniOTP Locked"))
+                .font(.title2.bold())
+
+            if let errorMsg {
+                Text(errorMsg)
+                    .foregroundColor(.red)
+                    .multilineTextAlignment(.center)
+                    .font(.subheadline)
+                    .padding(.horizontal, 32)
+            }
+
+            Button {
+                authenticate()
+            } label: {
+                Label(String(localized: "Unlock"), systemImage: "faceid")
+                    .font(.headline)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(.borderedProminent)
+            .clipShape(Capsule())
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(iOS)
+        .background(Color(uiColor: .systemBackground))
+        #endif
+        .onAppear(perform: authenticate)
+        .onChange(of: scenePhase) { oldPhase, newPhase in
+            if newPhase == .active && !isUnlocked {
+                authenticate()
+            }
+        }
+    }
+
+    private func authenticate() {
+        let context = LAContext()
+        var error: NSError?
+
+        if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) {
+            let reason = String(localized: "Unlock UniOTP to view your verification codes.")
+
+            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, authenticationError in
+                DispatchQueue.main.async {
+                    if success {
+                        isUnlocked = true
+                    } else {
+                        errorMsg = authenticationError?.localizedDescription ?? String(localized: "Authentication failed")
+                    }
+                }
+            }
+        } else {
+            // Fallback if no biometrics/passcode is set on device
+            DispatchQueue.main.async {
+                isUnlocked = true
+            }
+        }
     }
 }

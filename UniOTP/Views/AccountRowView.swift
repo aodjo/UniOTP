@@ -18,36 +18,38 @@ struct AccountRowView: View {
             let remaining = account.secondsRemaining(at: now)
             let progress = account.progress(at: now)
 
-            Button {
-                onCopy(code)
-            } label: {
-                HStack(spacing: 16) {
-                    monogram
+            HStack(spacing: 16) {
+                monogram
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(account.displayName)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        if !account.account.isEmpty && !account.issuer.isEmpty {
-                            Text(account.account)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(account.formattedCode(at: now))
-                            .font(.system(.title2, design: .rounded).weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(remaining <= 5 ? Color.red : Color.accentColor)
-                            .contentTransition(.numericText())
-                            .animation(.default, value: code)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(account.displayName)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    if !account.account.isEmpty && !account.issuer.isEmpty {
+                        Text(account.account)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
-
-                    Spacer()
-
-                    countdown(remaining: remaining, progress: progress)
+                    Text(account.formattedCode(at: now))
+                        .font(.system(.title2, design: .rounded).weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(remaining <= 5 ? Color.red : Color.accentColor)
+                        .contentTransition(.numericText())
+                        .animation(.default, value: code)
                 }
-                .contentShape(Rectangle())
+
+                Spacer()
+
+                countdown(remaining: remaining, progress: progress)
             }
-            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                onCopy(code)
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction {
+                onCopy(code)
+            }
         }
         .padding(.vertical, 6)
     }

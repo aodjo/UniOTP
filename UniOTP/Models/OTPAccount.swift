@@ -2,7 +2,9 @@
 //  OTPAccount.swift
 //  UniOTP
 //
-//  Persistent record for a single time-based OTP account.
+//  Persistent record for a single time-based OTP account. The shared secret
+//  itself lives in the Keychain (see `KeychainStore`); this model only stores
+//  the `secretID` that points at it.
 //
 
 import Foundation
@@ -10,24 +12,26 @@ import SwiftData
 
 @Model
 final class OTPAccount {
+    // NOTE: Every stored property has a default value. CloudKit-backed SwiftData
+    // stores require all non-optional attributes to be optional or defaulted.
     /// Service name, e.g. "GitHub".
-    var issuer: String
+    var issuer: String = ""
     /// User identifier within the service, e.g. "you@example.com".
-    var account: String
-    /// Raw (Base32-decoded) shared secret bytes.
-    var secret: Data
+    var account: String = ""
+    /// Keychain item identifier for the raw shared secret.
+    var secretID: String = ""
     /// Stored raw value of `OTPAlgorithm`.
-    var algorithmRaw: String
-    var digits: Int
-    var period: Int
-    var createdAt: Date
+    var algorithmRaw: String = OTPAlgorithm.sha1.rawValue
+    var digits: Int = 6
+    var period: Int = 30
+    var createdAt: Date = Date()
     /// Manual ordering index for the list.
-    var sortIndex: Int
+    var sortIndex: Int = 0
 
     init(
         issuer: String,
         account: String,
-        secret: Data,
+        secretID: String,
         algorithm: OTPAlgorithm = .sha1,
         digits: Int = 6,
         period: Int = 30,
@@ -36,7 +40,7 @@ final class OTPAccount {
     ) {
         self.issuer = issuer
         self.account = account
-        self.secret = secret
+        self.secretID = secretID
         self.algorithmRaw = algorithm.rawValue
         self.digits = digits
         self.period = period
@@ -49,14 +53,23 @@ final class OTPAccount {
         set { algorithmRaw = newValue.rawValue }
     }
 
+    /// The shared secret, fetched from the Keychain. Empty if it can't be read.
+    var secret: Data {
+        KeychainStore.load(id: secretID) ?? Data()
+    }
+
     /// A user-facing title, falling back to the account when no issuer is set.
     var displayName: String {
         issuer.isEmpty ? account : issuer
     }
 
-    /// The current TOTP code at `date`.
+    /// The current TOTP code at `date`, or a placeholder if the secret is missing.
     func code(at date: Date = Date()) -> String {
-        OTPGenerator.totp(
+        let secret = self.secret
+        guard !secret.isEmpty else {
+            return String(repeating: "•", count: max(digits, 1))
+        }
+        return OTPGenerator.totp(
             secret: secret,
             date: date,
             period: TimeInterval(period),
@@ -85,17 +98,60 @@ final class OTPAccount {
     }
 }
 
+// MARK: - Keychain-backed lifecycle
+
 extension OTPAccount {
-    /// Builds an account from a parsed `otpauth://` URI.
-    convenience init(uri: OTPAuthURI, sortIndex: Int = 0) {
-        self.init(
+    /// Creates an account, saving its secret to the Keychain and inserting the
+    /// model into `context`. Throws if the secret can't be stored.
+    @discardableResult
+    static func create(
+        secret: Data,
+        issuer: String,
+        account: String,
+        algorithm: OTPAlgorithm = .sha1,
+        digits: Int = 6,
+        period: Int = 30,
+        sortIndex: Int = 0,
+        in context: ModelContext
+    ) throws -> OTPAccount {
+        let secretID = UUID().uuidString
+        try KeychainStore.save(secret, id: secretID)
+
+        let model = OTPAccount(
+            issuer: issuer,
+            account: account,
+            secretID: secretID,
+            algorithm: algorithm,
+            digits: digits,
+            period: period,
+            sortIndex: sortIndex
+        )
+        context.insert(model)
+        return model
+    }
+
+    /// Creates an account from a parsed `otpauth://` URI.
+    @discardableResult
+    static func create(
+        uri: OTPAuthURI,
+        sortIndex: Int = 0,
+        in context: ModelContext
+    ) throws -> OTPAccount {
+        try create(
+            secret: uri.secret,
             issuer: uri.issuer,
             account: uri.account,
-            secret: uri.secret,
             algorithm: uri.algorithm,
             digits: uri.digits,
             period: uri.period,
-            sortIndex: sortIndex
+            sortIndex: sortIndex,
+            in: context
         )
+    }
+
+    /// Deletes the account's secret from the Keychain. Call before removing the
+    /// model from its context.
+    func removeSecret() {
+        KeychainStore.delete(id: secretID)
     }
 }

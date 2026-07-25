@@ -15,6 +15,8 @@ struct AccountListView: View {
     @State private var showingAddSheet = false
     @State private var copiedAccountID: PersistentIdentifier?
     @State private var copyResetTask: Task<Void, Never>?
+    @State private var accountToDelete: OTPAccount?
+    @State private var showingDeleteAlert = false
 
     var body: some View {
         NavigationStack {
@@ -27,6 +29,11 @@ struct AccountListView: View {
             }
             .navigationTitle("UniOTP")
             .toolbar {
+                #if os(iOS)
+                ToolbarItem(placement: .topBarLeading) {
+                    EditButton()
+                }
+                #endif
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         showingAddSheet = true
@@ -52,19 +59,47 @@ struct AccountListView: View {
                 AccountRowView(account: account) { code in
                     copy(code, for: account)
                 }
+                .draggable(account.secretID)
+                .dropDestination(for: String.self) { draggedIDs, _ in
+                    guard let draggedID = draggedIDs.first else { return false }
+                    return reorderAccount(withID: draggedID, relativeTo: account)
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button {
+                        accountToDelete = account
+                        showingDeleteAlert = true
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    .tint(.red)
+                }
+                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                    Button {
+                        copy(account.code(), for: account)
+                    } label: {
+                        Label("Copy Code", systemImage: "doc.on.doc")
+                    }
+                    .tint(.blue)
+                }
             }
-            .onDelete(perform: deleteAccounts)
+            .onDelete(perform: promptDelete)
             .onMove(perform: moveAccounts)
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
         #endif
-        .toolbar {
-            #if os(iOS)
-            ToolbarItem(placement: .topBarLeading) {
-                EditButton()
+        .animation(.smooth(duration: 0.35), value: accounts.map(\.persistentModelID))
+        .alert(
+            "Delete Account",
+            isPresented: $showingDeleteAlert,
+            presenting: accountToDelete
+        ) { account in
+            Button("Delete", role: .destructive) {
+                deleteAccount(account)
             }
-            #endif
+            Button("Cancel", role: .cancel) {}
+        } message: { account in
+            Text("Are you sure you want to delete the account for \(account.displayName)?")
         }
     }
 
@@ -108,17 +143,40 @@ struct AccountListView: View {
         }
     }
 
-    private func deleteAccounts(at offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(accounts[index])
-            }
+    private func promptDelete(at offsets: IndexSet) {
+        guard let index = offsets.first else { return }
+        accountToDelete = accounts[index]
+        showingDeleteAlert = true
+    }
+
+    private func deleteAccount(_ account: OTPAccount) {
+        account.removeSecret()
+        withAnimation(.smooth(duration: 0.35)) {
+            modelContext.delete(account)
         }
     }
 
     private func moveAccounts(from source: IndexSet, to destination: Int) {
         var reordered = accounts
         reordered.move(fromOffsets: source, toOffset: destination)
+        updateSortIndexes(for: reordered)
+    }
+
+    private func reorderAccount(withID draggedID: String, relativeTo target: OTPAccount) -> Bool {
+        guard let sourceIndex = accounts.firstIndex(where: { $0.secretID == draggedID }),
+              let targetIndex = accounts.firstIndex(where: { $0 === target }),
+              sourceIndex != targetIndex else {
+            return false
+        }
+
+        var reordered = accounts
+        let destination = targetIndex > sourceIndex ? targetIndex + 1 : targetIndex
+        reordered.move(fromOffsets: IndexSet(integer: sourceIndex), toOffset: destination)
+        updateSortIndexes(for: reordered)
+        return true
+    }
+
+    private func updateSortIndexes(for reordered: [OTPAccount]) {
         for (index, account) in reordered.enumerated() {
             account.sortIndex = index
         }
