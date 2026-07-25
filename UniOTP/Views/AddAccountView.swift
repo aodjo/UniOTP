@@ -23,7 +23,7 @@ struct AddAccountView: View {
     @State private var period = 30
 
     @State private var errorMessage: String?
-    @State private var showingScanner = false
+    @State private var showingScanner = true
 
     private var trimmedIssuer: String {
         issuer.trimmingCharacters(in: .whitespaces)
@@ -51,6 +51,37 @@ struct AddAccountView: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        ZStack {
+            if showingScanner {
+                QRScannerView(
+                    onScan: handleScanned,
+                    onManualEntry: {
+                        showManualEntry()
+                    }
+                )
+                .transition(
+                    .asymmetric(
+                        insertion: .move(edge: .leading).combined(with: .opacity),
+                        removal: .move(edge: .leading).combined(with: .opacity)
+                    )
+                )
+            } else {
+                manualEntryView
+                    .transition(
+                        .asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .move(edge: .trailing).combined(with: .opacity)
+                        )
+                    )
+            }
+        }
+        #else
+        manualEntryView
+        #endif
+    }
+
+    private var manualEntryView: some View {
         NavigationStack {
             Form {
                 Section {
@@ -101,7 +132,7 @@ struct AddAccountView: View {
                     }
                     #if os(iOS)
                     Button {
-                        showingScanner = true
+                        showScanner()
                     } label: {
                         Label("Scan QR code", systemImage: "qrcode.viewfinder")
                     }
@@ -121,21 +152,21 @@ struct AddAccountView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
+                    #if os(iOS)
+                    Button {
+                        showScanner()
+                    } label: {
+                        Label("Back", systemImage: "chevron.left")
+                    }
+                    #else
                     Button("Cancel") { dismiss() }
+                    #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(!canSave)
                 }
             }
-            #if os(iOS)
-            .sheet(isPresented: $showingScanner) {
-                QRScannerView { result in
-                    showingScanner = false
-                    handleScanned(result)
-                }
-            }
-            #endif
         }
     }
 
@@ -178,7 +209,20 @@ struct AddAccountView: View {
     }
 
     private func handleScanned(_ scanned: String) {
+        showManualEntry()
         applyURI(from: scanned)
+    }
+
+    private func showManualEntry() {
+        withAnimation(.smooth(duration: 0.35)) {
+            showingScanner = false
+        }
+    }
+
+    private func showScanner() {
+        withAnimation(.smooth(duration: 0.35)) {
+            showingScanner = true
+        }
     }
 
     private func applyURI(from string: String) {

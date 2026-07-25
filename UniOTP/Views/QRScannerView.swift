@@ -12,6 +12,7 @@ import AVFoundation
 struct QRScannerView: View {
     @Environment(\.dismiss) private var dismiss
     var onScan: (String) -> Void
+    var onManualEntry: () -> Void
 
     @State private var authorizationDenied = false
 
@@ -36,6 +37,18 @@ struct QRScannerView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    onManualEntry()
+                } label: {
+                    Label("Enter Manually", systemImage: "keyboard")
+                        .font(.headline)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .padding(.bottom, 12)
             }
         }
     }

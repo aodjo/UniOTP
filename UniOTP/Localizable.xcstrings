@@ -83,6 +83,16 @@
         }
       }
     },
+    "Back" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "뒤로"
+          }
+        }
+      }
+    },
     "Camera Access Needed" : {
       "localizations" : {
         "ko" : {
@@ -173,6 +183,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QR 코드를 스캔하려면 설정에서 카메라 접근을 허용해주세요."
+          }
+        }
+      }
+    },
+    "Enter Manually" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "직접 입력"
           }
         }
       }
