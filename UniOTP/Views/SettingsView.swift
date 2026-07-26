@@ -40,24 +40,29 @@ struct SettingsView: View {
                             Label("Clear Clipboard Automatically", systemImage: "clipboard")
                         }
 
-                        if clearsClipboardAutomatically {
-                            VStack(spacing: 12) {
-                                Divider()
+                        VStack(spacing: 12) {
+                            Divider()
 
-                                Picker("Clear After", selection: $clipboardClearDelay) {
-                                    Text("30 Seconds").tag(30)
-                                    Text("1 Minute").tag(60)
-                                    Text("2 Minutes").tag(120)
-                                }
+                            Picker("Clear After", selection: $clipboardClearDelay) {
+                                Text("30 Seconds").tag(30)
+                                Text("1 Minute").tag(60)
+                                Text("2 Minutes").tag(120)
                             }
-                            .padding(.top, 12)
-                            .transition(
-                                .move(edge: .top)
-                                    .combined(with: .opacity)
-                            )
                         }
+                        .padding(.top, 12)
+                        .frame(
+                            height: clearsClipboardAutomatically ? 52 : 0,
+                            alignment: .top
+                        )
+                        .opacity(clearsClipboardAutomatically ? 1 : 0)
+                        .offset(y: clearsClipboardAutomatically ? 0 : -6)
+                        .clipped()
+                        .allowsHitTesting(clearsClipboardAutomatically)
+                        .animation(
+                            .smooth(duration: 0.35),
+                            value: clearsClipboardAutomatically
+                        )
                     }
-                    .clipped()
                 } header: {
                     Text("Security")
                 } footer: {
