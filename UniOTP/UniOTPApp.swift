@@ -100,7 +100,7 @@ struct LockScreenView: View {
             Button {
                 authenticate()
             } label: {
-                Label(String(localized: "Unlock"), systemImage: "faceid")
+                Label(String(localized: "Unlock"), systemImage: authenticationSystemImage)
                     .font(.headline)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 12)
@@ -118,6 +118,14 @@ struct LockScreenView: View {
                 authenticate()
             }
         }
+    }
+
+    private var authenticationSystemImage: String {
+        #if os(macOS)
+        "touchid"
+        #else
+        "faceid"
+        #endif
     }
 
     private func authenticate() {
