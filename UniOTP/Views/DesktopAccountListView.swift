@@ -40,7 +40,7 @@ struct DesktopAccountListView: View {
             }
             .sheet(isPresented: $showingAddSheet) {
                 AddAccountView()
-                    .frame(minWidth: 380, minHeight: 560)
+                    .frame(minWidth: 340, minHeight: 560)
             }
             .overlay(alignment: .bottom) {
                 if copiedAccountID != nil {
@@ -48,7 +48,7 @@ struct DesktopAccountListView: View {
                 }
             }
         }
-        .frame(minWidth: 360, minHeight: 520)
+        .frame(minWidth: 320, minHeight: 520)
     }
 
     private var accountList: some View {
