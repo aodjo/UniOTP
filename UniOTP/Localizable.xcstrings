@@ -123,16 +123,6 @@
         }
       }
     },
-    "Choose an account from the sidebar to view its verification code." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사이드바에서 계정을 선택하여 인증 코드를 확인하세요."
-          }
-        }
-      }
-    },
     "Copied" : {
       "localizations" : {
         "ko" : {
@@ -293,26 +283,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QR 코드 스캔"
-          }
-        }
-      }
-    },
-    "seconds remaining" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초 남음"
-          }
-        }
-      }
-    },
-    "Select an Account" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "계정을 선택하세요"
           }
         }
       }
