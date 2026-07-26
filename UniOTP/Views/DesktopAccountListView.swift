@@ -29,15 +29,6 @@ struct DesktopAccountListView: View {
                 }
             }
             .navigationTitle("UniOTP")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showingAddSheet = true
-                    } label: {
-                        Label("Add Account", systemImage: "plus")
-                    }
-                }
-            }
             .sheet(isPresented: $showingAddSheet) {
                 AddAccountView()
                     .frame(minWidth: 340, minHeight: 560)
