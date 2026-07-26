@@ -86,6 +86,16 @@ private struct DesktopLockScreenView: View {
         NavigationStack {
             LockScreenView(isUnlocked: $isUnlocked)
                 .navigationTitle("UniOTP")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {} label: {
+                            Label("Add Account", systemImage: "plus")
+                        }
+                        .hidden()
+                        .disabled(true)
+                        .accessibilityHidden(true)
+                    }
+                }
         }
     }
 }
