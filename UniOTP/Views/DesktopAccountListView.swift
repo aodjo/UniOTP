@@ -18,6 +18,13 @@ struct DesktopAccountListView: View {
     @State private var showingDeleteAlert = false
     @State private var copiedAccountID: PersistentIdentifier?
     @State private var copyResetTask: Task<Void, Never>?
+    @State private var clipboardClearTask: Task<Void, Never>?
+
+    @AppStorage(AppSettings.clearsClipboardKey)
+    private var clearsClipboardAutomatically = true
+
+    @AppStorage(AppSettings.clipboardClearDelayKey)
+    private var clipboardClearDelay = AppSettings.defaultClipboardClearDelay
 
     var body: some View {
         NavigationStack {
@@ -107,7 +114,7 @@ struct DesktopAccountListView: View {
     }
 
     private func copy(_ code: String, for account: OTPAccount) {
-        Clipboard.copy(code)
+        let clipboardChangeCount = Clipboard.copy(code)
         withAnimation {
             copiedAccountID = account.persistentModelID
         }
@@ -118,6 +125,19 @@ struct DesktopAccountListView: View {
             withAnimation {
                 copiedAccountID = nil
             }
+        }
+        scheduleClipboardClear(changeCount: clipboardChangeCount)
+    }
+
+    private func scheduleClipboardClear(changeCount: Int) {
+        clipboardClearTask?.cancel()
+        guard clearsClipboardAutomatically else { return }
+
+        let delay = clipboardClearDelay
+        clipboardClearTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            Clipboard.clear(ifUnchanged: changeCount)
         }
     }
 

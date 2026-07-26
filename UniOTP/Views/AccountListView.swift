@@ -15,8 +15,16 @@ struct AccountListView: View {
     @State private var showingAddSheet = false
     @State private var copiedAccountID: PersistentIdentifier?
     @State private var copyResetTask: Task<Void, Never>?
+    @State private var clipboardClearTask: Task<Void, Never>?
     @State private var accountToDelete: OTPAccount?
     @State private var showingDeleteAlert = false
+    @State private var showingSettings = false
+
+    @AppStorage(AppSettings.clearsClipboardKey)
+    private var clearsClipboardAutomatically = true
+
+    @AppStorage(AppSettings.clipboardClearDelayKey)
+    private var clipboardClearDelay = AppSettings.defaultClipboardClearDelay
 
     var body: some View {
         NavigationStack {
@@ -31,7 +39,11 @@ struct AccountListView: View {
             .toolbar {
                 #if os(iOS)
                 ToolbarItem(placement: .topBarLeading) {
-                    EditButton()
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
                 }
                 #endif
                 ToolbarItem(placement: .primaryAction) {
@@ -44,6 +56,9 @@ struct AccountListView: View {
             }
             .sheet(isPresented: $showingAddSheet) {
                 AddAccountView()
+            }
+            .sheet(isPresented: $showingSettings) {
+                SettingsView()
             }
             .overlay(alignment: .bottom) {
                 if copiedAccountID != nil {
@@ -129,7 +144,7 @@ struct AccountListView: View {
     }
 
     private func copy(_ code: String, for account: OTPAccount) {
-        Clipboard.copy(code)
+        let clipboardChangeCount = Clipboard.copy(code)
         withAnimation {
             copiedAccountID = account.persistentModelID
         }
@@ -140,6 +155,19 @@ struct AccountListView: View {
             withAnimation {
                 copiedAccountID = nil
             }
+        }
+        scheduleClipboardClear(changeCount: clipboardChangeCount)
+    }
+
+    private func scheduleClipboardClear(changeCount: Int) {
+        clipboardClearTask?.cancel()
+        guard clearsClipboardAutomatically else { return }
+
+        let delay = clipboardClearDelay
+        clipboardClearTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            Clipboard.clear(ifUnchanged: changeCount)
         }
     }
 

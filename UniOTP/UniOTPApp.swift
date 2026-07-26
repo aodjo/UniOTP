@@ -12,6 +12,9 @@ import LocalAuthentication
 @main
 struct UniOTPApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AppSettings.requiresAuthenticationKey)
+    private var requiresAuthentication = true
+
     @State private var isUnlocked = false
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
@@ -48,13 +51,13 @@ struct UniOTPApp: App {
         WindowGroup {
             Group {
                 #if os(macOS)
-                if isUnlocked {
+                if isUnlocked || !requiresAuthentication {
                     DesktopAccountListView()
                 } else {
                     DesktopLockScreenView(isUnlocked: $isUnlocked)
                 }
                 #else
-                if isUnlocked {
+                if isUnlocked || !requiresAuthentication {
                     AccountListView()
                 } else {
                     LockScreenView(isUnlocked: $isUnlocked)
@@ -65,8 +68,18 @@ struct UniOTPApp: App {
             .frame(minWidth: 360, maxWidth: 360, minHeight: 520, maxHeight: 520)
             #endif
             .onChange(of: scenePhase) { oldPhase, newPhase in
-                if newPhase == .background {
+                if newPhase == .background && requiresAuthentication {
                     isUnlocked = false
+                }
+            }
+            .onAppear {
+                if !requiresAuthentication {
+                    isUnlocked = true
+                }
+            }
+            .onChange(of: requiresAuthentication) { _, isRequired in
+                if !isRequired {
+                    isUnlocked = true
                 }
             }
         }
@@ -74,6 +87,12 @@ struct UniOTPApp: App {
         #if os(macOS)
         .defaultSize(width: 360, height: 520)
         .windowResizability(.contentSize)
+        #endif
+
+        #if os(macOS)
+        Settings {
+            SettingsView()
+        }
         #endif
     }
 }
