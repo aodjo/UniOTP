@@ -45,12 +45,20 @@ struct SettingsView: View {
                             Text("1 Minute").tag(60)
                             Text("2 Minutes").tag(120)
                         }
+                        .transition(
+                            .move(edge: .top)
+                                .combined(with: .opacity)
+                        )
                     }
                 } header: {
                     Text("Security")
                 } footer: {
                     Text("Authentication uses Face ID, Touch ID, or your device passcode. Clipboard contents are only cleared if they have not changed.")
                 }
+                .animation(
+                    .smooth(duration: 0.3),
+                    value: clearsClipboardAutomatically
+                )
 
                 Section {
                     Toggle(isOn: iCloudKeychainBackupBinding) {
