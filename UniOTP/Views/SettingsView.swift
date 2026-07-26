@@ -35,30 +35,34 @@ struct SettingsView: View {
                         Label("Require Authentication", systemImage: "lock.shield")
                     }
 
-                    Toggle(isOn: $clearsClipboardAutomatically) {
-                        Label("Clear Clipboard Automatically", systemImage: "clipboard")
-                    }
-
-                    if clearsClipboardAutomatically {
-                        Picker("Clear After", selection: $clipboardClearDelay) {
-                            Text("30 Seconds").tag(30)
-                            Text("1 Minute").tag(60)
-                            Text("2 Minutes").tag(120)
+                    VStack(spacing: 0) {
+                        Toggle(isOn: clearsClipboardBinding) {
+                            Label("Clear Clipboard Automatically", systemImage: "clipboard")
                         }
-                        .transition(
-                            .move(edge: .top)
-                                .combined(with: .opacity)
-                        )
+
+                        if clearsClipboardAutomatically {
+                            VStack(spacing: 12) {
+                                Divider()
+
+                                Picker("Clear After", selection: $clipboardClearDelay) {
+                                    Text("30 Seconds").tag(30)
+                                    Text("1 Minute").tag(60)
+                                    Text("2 Minutes").tag(120)
+                                }
+                            }
+                            .padding(.top, 12)
+                            .transition(
+                                .move(edge: .top)
+                                    .combined(with: .opacity)
+                            )
+                        }
                     }
+                    .clipped()
                 } header: {
                     Text("Security")
                 } footer: {
                     Text("Authentication uses Face ID, Touch ID, or your device passcode. Clipboard contents are only cleared if they have not changed.")
                 }
-                .animation(
-                    .smooth(duration: 0.3),
-                    value: clearsClipboardAutomatically
-                )
 
                 Section {
                     Toggle(isOn: iCloudKeychainBackupBinding) {
@@ -118,6 +122,16 @@ struct SettingsView: View {
                 updateICloudKeychainBackup(true)
             } else {
                 showingDisableBackupAlert = true
+            }
+        }
+    }
+
+    private var clearsClipboardBinding: Binding<Bool> {
+        Binding {
+            clearsClipboardAutomatically
+        } set: { isEnabled in
+            withAnimation(.smooth(duration: 0.35)) {
+                clearsClipboardAutomatically = isEnabled
             }
         }
     }
