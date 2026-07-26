@@ -57,6 +57,9 @@ struct UniOTPApp: App {
                     LockScreenView(isUnlocked: $isUnlocked)
                 }
             }
+            #if os(macOS)
+            .frame(minWidth: 360, maxWidth: 360, minHeight: 520, maxHeight: 520)
+            #endif
             .onChange(of: scenePhase) { oldPhase, newPhase in
                 if newPhase == .background {
                     isUnlocked = false

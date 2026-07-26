@@ -48,7 +48,6 @@ struct DesktopAccountListView: View {
                 }
             }
         }
-        .frame(minWidth: 360, maxWidth: 360, minHeight: 520, maxHeight: 520)
     }
 
     private var accountList: some View {
