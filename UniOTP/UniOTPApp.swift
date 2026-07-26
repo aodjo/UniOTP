@@ -66,6 +66,7 @@ struct UniOTPApp: App {
         .modelContainer(sharedModelContainer)
         #if os(macOS)
         .defaultSize(width: 360, height: 680)
+        .windowResizability(.contentSize)
         #endif
     }
 }
