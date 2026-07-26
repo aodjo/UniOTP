@@ -47,15 +47,19 @@ struct UniOTPApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
+                #if os(macOS)
                 if isUnlocked {
-                    #if os(macOS)
                     DesktopAccountListView()
-                    #else
+                } else {
+                    DesktopLockScreenView(isUnlocked: $isUnlocked)
+                }
+                #else
+                if isUnlocked {
                     AccountListView()
-                    #endif
                 } else {
                     LockScreenView(isUnlocked: $isUnlocked)
                 }
+                #endif
             }
             #if os(macOS)
             .frame(minWidth: 360, maxWidth: 360, minHeight: 520, maxHeight: 520)
@@ -73,6 +77,29 @@ struct UniOTPApp: App {
         #endif
     }
 }
+
+#if os(macOS)
+private struct DesktopLockScreenView: View {
+    @Binding var isUnlocked: Bool
+
+    var body: some View {
+        NavigationStack {
+            LockScreenView(isUnlocked: $isUnlocked)
+                .navigationTitle("UniOTP")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {} label: {
+                            Label("Add Account", systemImage: "plus")
+                        }
+                        .hidden()
+                        .disabled(true)
+                        .accessibilityHidden(true)
+                    }
+                }
+        }
+    }
+}
+#endif
 
 struct LockScreenView: View {
     @Binding var isUnlocked: Bool
