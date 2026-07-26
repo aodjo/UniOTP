@@ -74,7 +74,6 @@ struct UniOTPApp: App {
         #if os(macOS)
         .defaultSize(width: 360, height: 520)
         .windowResizability(.contentSize)
-        .windowStyle(.hiddenTitleBar)
         #endif
     }
 }
@@ -84,11 +83,10 @@ private struct DesktopLockScreenView: View {
     @Binding var isUnlocked: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            DesktopWindowHeader()
+        NavigationStack {
             LockScreenView(isUnlocked: $isUnlocked)
+                .navigationTitle("UniOTP")
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 #endif
