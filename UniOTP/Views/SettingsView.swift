@@ -24,7 +24,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.iCloudKeychainBackupKey)
     private var iCloudKeychainBackup = true
 
-    @State private var showingDisableBackupConfirmation = false
+    @State private var showingDisableBackupAlert = false
     @State private var backupErrorMessage: String?
 
     var body: some View {
@@ -56,6 +56,17 @@ struct SettingsView: View {
                     Toggle(isOn: iCloudKeychainBackupBinding) {
                         Label("iCloud Keychain Backup", systemImage: "key.icloud")
                     }
+                    .alert(
+                        "Turn Off iCloud Keychain Backup?",
+                        isPresented: $showingDisableBackupAlert
+                    ) {
+                        Button("Turn Off", role: .destructive) {
+                            updateICloudKeychainBackup(false)
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Secret keys will be removed from iCloud Keychain and kept only on this device. Other devices may lose access to these accounts.")
+                    }
                 } header: {
                     Text("Data")
                 } footer: {
@@ -67,18 +78,6 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
-            .confirmationDialog(
-                "Turn Off iCloud Keychain Backup?",
-                isPresented: $showingDisableBackupConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button("Turn Off", role: .destructive) {
-                    updateICloudKeychainBackup(false)
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Secret keys will be removed from iCloud Keychain and kept only on this device. Other devices may lose access to these accounts.")
-            }
             .alert(
                 "Couldn’t Change Backup Setting",
                 isPresented: backupErrorBinding
@@ -110,7 +109,7 @@ struct SettingsView: View {
             if isEnabled {
                 updateICloudKeychainBackup(true)
             } else {
-                showingDisableBackupConfirmation = true
+                showingDisableBackupAlert = true
             }
         }
     }
