@@ -120,6 +120,23 @@ struct UniOTPTests {
         #expect(KeychainStore.load(id: id) == Data([0x02, 0x03]))
     }
 
+    @Test func keychainMovesBetweenDeviceAndICloudStorage() throws {
+        let id = "unit-test-\(UUID().uuidString)"
+        let secret = Data([0x0A, 0x0B, 0x0C])
+        defer { KeychainStore.delete(id: id) }
+
+        try KeychainStore.save(secret, id: id, synchronizable: false)
+        #expect(KeychainStore.isSynchronizable(id: id) == false)
+
+        try KeychainStore.setSynchronizable(true, ids: [id])
+        #expect(KeychainStore.isSynchronizable(id: id) == true)
+        #expect(KeychainStore.load(id: id) == secret)
+
+        try KeychainStore.setSynchronizable(false, ids: [id])
+        #expect(KeychainStore.isSynchronizable(id: id) == false)
+        #expect(KeychainStore.load(id: id) == secret)
+    }
+
     // MARK: - Model
 
     @Test func accountReadsSecretFromKeychain() throws {

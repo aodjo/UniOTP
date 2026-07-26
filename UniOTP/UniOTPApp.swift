@@ -92,6 +92,7 @@ struct UniOTPApp: App {
         #if os(macOS)
         Settings {
             SettingsView()
+                .modelContainer(sharedModelContainer)
         }
         #endif
     }

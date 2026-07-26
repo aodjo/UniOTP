@@ -6,17 +6,11 @@
 //
 
 import SwiftUI
-
-enum AppSettings {
-    static let requiresAuthenticationKey = "requiresAuthentication"
-    static let clearsClipboardKey = "clearsClipboardAutomatically"
-    static let clipboardClearDelayKey = "clipboardClearDelay"
-
-    static let defaultClipboardClearDelay = 30
-}
+import SwiftData
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: \OTPAccount.sortIndex) private var accounts: [OTPAccount]
 
     @AppStorage(AppSettings.requiresAuthenticationKey)
     private var requiresAuthentication = true
@@ -26,6 +20,12 @@ struct SettingsView: View {
 
     @AppStorage(AppSettings.clipboardClearDelayKey)
     private var clipboardClearDelay = AppSettings.defaultClipboardClearDelay
+
+    @AppStorage(AppSettings.iCloudKeychainBackupKey)
+    private var iCloudKeychainBackup = true
+
+    @State private var showingDisableBackupConfirmation = false
+    @State private var backupErrorMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -52,18 +52,14 @@ struct SettingsView: View {
                     Text("Authentication uses Face ID, Touch ID, or your device passcode. Clipboard contents are only cleared if they have not changed.")
                 }
 
-                Section("Data") {
-                    Label {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Protected by iCloud")
-                            Text("Account information syncs with CloudKit, while secret keys are stored in iCloud Keychain.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "key.icloud")
-                            .foregroundStyle(Color.accentColor)
+                Section {
+                    Toggle(isOn: iCloudKeychainBackupBinding) {
+                        Label("iCloud Keychain Backup", systemImage: "key.icloud")
                     }
+                } header: {
+                    Text("Data")
+                } footer: {
+                    Text("Back up secret keys with iCloud Keychain so they are available on your Apple devices. When off, secret keys remain only on this device; account names can still sync through CloudKit.")
                 }
 
                 Section("About") {
@@ -71,6 +67,26 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .confirmationDialog(
+                "Turn Off iCloud Keychain Backup?",
+                isPresented: $showingDisableBackupConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Turn Off", role: .destructive) {
+                    updateICloudKeychainBackup(false)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Secret keys will be removed from iCloud Keychain and kept only on this device. Other devices may lose access to these accounts.")
+            }
+            .alert(
+                "Couldn’t Change Backup Setting",
+                isPresented: backupErrorBinding
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(backupErrorMessage ?? "")
+            }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -87,11 +103,54 @@ struct SettingsView: View {
         }
     }
 
+    private var iCloudKeychainBackupBinding: Binding<Bool> {
+        Binding {
+            iCloudKeychainBackup
+        } set: { isEnabled in
+            if isEnabled {
+                updateICloudKeychainBackup(true)
+            } else {
+                showingDisableBackupConfirmation = true
+            }
+        }
+    }
+
+    private var backupErrorBinding: Binding<Bool> {
+        Binding {
+            backupErrorMessage != nil
+        } set: { isPresented in
+            if !isPresented {
+                backupErrorMessage = nil
+            }
+        }
+    }
+
+    private func updateICloudKeychainBackup(_ isEnabled: Bool) {
+        do {
+            try KeychainStore.setSynchronizable(
+                isEnabled,
+                ids: accounts.map(\.secretID)
+            )
+            iCloudKeychainBackup = isEnabled
+        } catch {
+            backupErrorMessage = error.localizedDescription
+        }
+    }
+
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        let rawVersion =
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            ?? "0"
+        let components = rawVersion.split(separator: ".").map(String.init)
+        let padded = components + Array(
+            repeating: "0",
+            count: max(0, 3 - components.count)
+        )
+        return padded.prefix(3).joined(separator: ".")
     }
 }
 
 #Preview {
     SettingsView()
+        .modelContainer(for: OTPAccount.self, inMemory: true)
 }

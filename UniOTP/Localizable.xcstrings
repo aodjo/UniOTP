@@ -487,22 +487,72 @@
         }
       }
     },
-    "Protected by iCloud" : {
+    "iCloud Keychain Backup" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud로 보호됨"
+            "value" : "iCloud 키체인 백업"
           }
         }
       }
     },
-    "Account information syncs with CloudKit, while secret keys are stored in iCloud Keychain." : {
+    "Back up secret keys with iCloud Keychain so they are available on your Apple devices. When off, secret keys remain only on this device; account names can still sync through CloudKit." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정 정보는 CloudKit으로 동기화되며, 비밀 키는 iCloud 키체인에 저장됩니다."
+            "value" : "비밀 키를 iCloud 키체인에 백업하여 Apple 기기에서 사용할 수 있습니다. 끄면 비밀 키는 이 기기에만 남으며, 계정 이름은 CloudKit을 통해 계속 동기화될 수 있습니다."
+          }
+        }
+      }
+    },
+    "Turn Off iCloud Keychain Backup?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 키체인 백업을 끄시겠습니까?"
+          }
+        }
+      }
+    },
+    "Turn Off" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끄기"
+          }
+        }
+      }
+    },
+    "Secret keys will be removed from iCloud Keychain and kept only on this device. Other devices may lose access to these accounts." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비밀 키가 iCloud 키체인에서 제거되고 이 기기에만 보관됩니다. 다른 기기에서는 해당 계정을 사용하지 못할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Couldn’t Change Backup Setting" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "백업 설정을 변경할 수 없습니다"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인"
           }
         }
       }

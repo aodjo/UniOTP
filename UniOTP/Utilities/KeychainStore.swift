@@ -31,6 +31,11 @@ enum KeychainStore {
         }
     }
 
+    private struct StoredItem {
+        let secret: Data
+        let synchronizable: Bool
+    }
+
     private static func baseQuery(id: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
@@ -48,26 +53,52 @@ enum KeychainStore {
         return query
     }
 
-    /// Stores (or replaces) the secret for `id`.
-    ///
-    /// Items are marked synchronizable so they ride iCloud Keychain (end-to-end
-    /// encrypted) to the user's other devices. `AfterFirstUnlock` (rather than a
-    /// `ThisDeviceOnly` class) is required for synchronizable items.
+    /// Stores (or replaces) the secret for `id` using the current backup setting.
     static func save(_ secret: Data, id: String) throws {
-        // Replace any existing item (sync or not) to keep this idempotent.
-        SecItemDelete(matchQuery(id: id) as CFDictionary)
+        try save(
+            secret,
+            id: id,
+            synchronizable: AppSettings.isICloudKeychainBackupEnabled
+        )
+    }
 
-        var query = baseQuery(id: id)
-        query[kSecValueData as String] = secret
-        query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        query[kSecAttrSynchronizable as String] = true
+    /// Stores a secret either in iCloud Keychain or only on this device.
+    static func save(_ secret: Data, id: String, synchronizable: Bool) throws {
+        let previousItem = try storedItem(id: id)
+        let deleteStatus = SecItemDelete(matchQuery(id: id) as CFDictionary)
+        guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+            throw KeychainError.unexpectedStatus(deleteStatus)
+        }
 
-        let status = SecItemAdd(query as CFDictionary, nil)
+        let status = add(secret, id: id, synchronizable: synchronizable)
         guard status == errSecSuccess else {
+            if let previousItem {
+                _ = add(
+                    previousItem.secret,
+                    id: id,
+                    synchronizable: previousItem.synchronizable
+                )
+            }
             throw KeychainError.unexpectedStatus(status)
         }
 
         cacheLock.withLock { cache[id] = secret }
+    }
+
+    /// Moves existing secrets between iCloud Keychain and device-only Keychain.
+    static func setSynchronizable(_ synchronizable: Bool, ids: [String]) throws {
+        for id in ids {
+            guard let item = try storedItem(id: id),
+                  item.synchronizable != synchronizable else {
+                continue
+            }
+            try save(item.secret, id: id, synchronizable: synchronizable)
+        }
+    }
+
+    /// Returns whether the stored secret participates in iCloud Keychain sync.
+    static func isSynchronizable(id: String) -> Bool? {
+        try? storedItem(id: id)?.synchronizable
     }
 
     /// Returns the secret for `id`, or `nil` if it isn't present.
@@ -94,6 +125,43 @@ enum KeychainStore {
     static func delete(id: String) {
         SecItemDelete(matchQuery(id: id) as CFDictionary)
         cacheLock.withLock { _ = cache.removeValue(forKey: id) }
+    }
+
+    private static func add(
+        _ secret: Data,
+        id: String,
+        synchronizable: Bool
+    ) -> OSStatus {
+        var query = baseQuery(id: id)
+        query[kSecValueData as String] = secret
+        query[kSecAttrSynchronizable as String] = synchronizable
+        query[kSecAttrAccessible as String] = synchronizable
+            ? kSecAttrAccessibleAfterFirstUnlock
+            : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(query as CFDictionary, nil)
+    }
+
+    private static func storedItem(id: String) throws -> StoredItem? {
+        var query = matchQuery(id: id)
+        query[kSecReturnAttributes as String] = true
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
+            return nil
+        }
+        guard status == errSecSuccess,
+              let attributes = result as? [String: Any],
+              let secret = attributes[kSecValueData as String] as? Data else {
+            throw KeychainError.unexpectedStatus(status)
+        }
+
+        let synchronizable =
+            (attributes[kSecAttrSynchronizable as String] as? NSNumber)?.boolValue
+            ?? false
+        return StoredItem(secret: secret, synchronizable: synchronizable)
     }
 }
 
