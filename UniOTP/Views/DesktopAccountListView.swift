@@ -20,7 +20,9 @@ struct DesktopAccountListView: View {
     @State private var copyResetTask: Task<Void, Never>?
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            DesktopWindowHeader()
+
             Group {
                 if accounts.isEmpty {
                     emptyState
@@ -28,43 +30,57 @@ struct DesktopAccountListView: View {
                     accountList
                 }
             }
-            .navigationTitle("UniOTP")
-            .sheet(isPresented: $showingAddSheet) {
-                AddAccountView()
-                    .frame(minWidth: 340, minHeight: 560)
-            }
-            .overlay(alignment: .bottom) {
-                if copiedAccountID != nil {
-                    copiedToast
-                }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .sheet(isPresented: $showingAddSheet) {
+            AddAccountView()
+                .frame(minWidth: 340, minHeight: 560)
+        }
+        .overlay(alignment: .bottom) {
+            if copiedAccountID != nil {
+                copiedToast
             }
         }
     }
 
     private var accountList: some View {
-        List {
-            ForEach(accounts) { account in
-                AccountRowView(account: account) { code in
-                    copy(code, for: account)
-                }
-                .draggable(account.secretID)
-                .dropDestination(for: String.self) { draggedIDs, _ in
-                    guard let draggedID = draggedIDs.first else { return false }
-                    return reorderAccount(withID: draggedID, relativeTo: account)
-                }
-                .contextMenu {
-                    Button {
-                        copy(account.code(), for: account)
-                    } label: {
-                        Label("Copy Code", systemImage: "doc.on.doc")
+        ScrollView {
+            LazyVStack(spacing: 10) {
+                ForEach(accounts) { account in
+                    AccountRowView(account: account) { code in
+                        copy(code, for: account)
                     }
-                    Button(role: .destructive) {
-                        promptDelete(account)
-                    } label: {
-                        Label("Delete", systemImage: "trash")
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .background(
+                        .thinMaterial,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(Color.primary.opacity(0.08))
+                    }
+                    .draggable(account.secretID)
+                    .dropDestination(for: String.self) { draggedIDs, _ in
+                        guard let draggedID = draggedIDs.first else { return false }
+                        return reorderAccount(withID: draggedID, relativeTo: account)
+                    }
+                    .contextMenu {
+                        Button {
+                            copy(account.code(), for: account)
+                        } label: {
+                            Label("Copy Code", systemImage: "doc.on.doc")
+                        }
+                        Button(role: .destructive) {
+                            promptDelete(account)
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
                     }
                 }
             }
+            .padding(12)
         }
         .animation(.smooth(duration: 0.35), value: accounts.map(\.persistentModelID))
         .alert(
@@ -147,6 +163,23 @@ struct DesktopAccountListView: View {
             account.sortIndex = index
         }
         return true
+    }
+}
+
+struct DesktopWindowHeader: View {
+    var body: some View {
+        ZStack {
+            Text("UniOTP")
+                .font(.headline)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 52)
+        .background(.ultraThinMaterial)
+        .contentShape(Rectangle())
+        .gesture(WindowDragGesture())
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
     }
 }
 
