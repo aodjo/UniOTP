@@ -48,7 +48,11 @@ struct UniOTPApp: App {
         WindowGroup {
             Group {
                 if isUnlocked {
+                    #if os(macOS)
+                    DesktopAccountListView()
+                    #else
                     AccountListView()
+                    #endif
                 } else {
                     LockScreenView(isUnlocked: $isUnlocked)
                 }
@@ -60,6 +64,9 @@ struct UniOTPApp: App {
             }
         }
         .modelContainer(sharedModelContainer)
+        #if os(macOS)
+        .defaultSize(width: 920, height: 620)
+        #endif
     }
 }
 
