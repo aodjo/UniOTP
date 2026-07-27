@@ -18,56 +18,108 @@ struct OnboardingView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let isCompact = geometry.size.height < 650
-            let phoneWidth = min(
-                geometry.size.width * (isCompact ? 0.30 : 0.58),
-                isCompact ? 108 : 228
-            )
-
             ZStack {
                 systemBackground
 
-                ScrollView {
-                    VStack(spacing: isCompact ? 11 : 20) {
-                        Spacer(minLength: isCompact ? 8 : 24)
-
-                        Text("What is UniOTP?")
-                            .font(isCompact ? .title2.bold() : .largeTitle.bold())
-                            .multilineTextAlignment(.center)
-
-                        Text("UniOTP is an authenticator app that creates and manages the one-time verification codes used for two-factor authentication.")
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: 430)
-
-                        OnboardingPhonePreview()
-                            .frame(width: phoneWidth)
-
-                        Text("Add an account by scanning its QR code or entering the setup key.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: 430)
-
-                        Button(action: onContinue) {
-                            Text("Continue")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, isCompact ? 5 : 7)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .frame(maxWidth: 430)
-
-                        Spacer(minLength: isCompact ? 8 : 18)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: geometry.size.height)
-                    .padding(.horizontal, 24)
+                if geometry.size.width > geometry.size.height * 1.15 {
+                    horizontalContent(in: geometry.size)
+                } else {
+                    verticalContent(in: geometry.size)
                 }
-                .scrollIndicators(.hidden)
             }
         }
+    }
+
+    private func verticalContent(in size: CGSize) -> some View {
+        ViewThatFits(in: .vertical) {
+            onboardingContent(
+                phoneWidth: min(size.width * 0.52, 205),
+                isCompact: false
+            )
+            .padding(.vertical, 16)
+
+            onboardingContent(
+                phoneWidth: min(size.width * 0.45, 176),
+                isCompact: true
+            )
+            .padding(.vertical, 10)
+
+            onboardingContent(
+                phoneWidth: min(size.width * 0.31, 112),
+                isCompact: true
+            )
+            .padding(.vertical, 8)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func horizontalContent(in size: CGSize) -> some View {
+        let phoneAspectRatio: CGFloat = 884 / 430
+        let phoneWidth = min(
+            size.width * 0.26,
+            (size.height - 48) / phoneAspectRatio,
+            228
+        )
+
+        return HStack(spacing: 28) {
+            OnboardingPhonePreview()
+                .frame(width: phoneWidth)
+
+            VStack(spacing: 14) {
+                explanation(isCompact: true)
+                continueButton(isCompact: true)
+            }
+            .frame(maxWidth: 430)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func onboardingContent(
+        phoneWidth: CGFloat,
+        isCompact: Bool
+    ) -> some View {
+        VStack(spacing: isCompact ? 10 : 20) {
+            explanation(isCompact: isCompact)
+
+            OnboardingPhonePreview()
+                .frame(width: phoneWidth)
+
+            Text("Add an account by scanning its QR code or entering the setup key.")
+                .font(isCompact ? .caption : .subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 430)
+
+            continueButton(isCompact: isCompact)
+        }
+    }
+
+    private func explanation(isCompact: Bool) -> some View {
+        VStack(spacing: isCompact ? 6 : 12) {
+            Text("What is UniOTP?")
+                .font(isCompact ? .title2.bold() : .largeTitle.bold())
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.85)
+
+            Text("UniOTP is an authenticator app that creates and manages the one-time verification codes used for two-factor authentication.")
+                .font(isCompact ? .subheadline : .body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 430)
+        }
+    }
+
+    private func continueButton(isCompact: Bool) -> some View {
+        Button(action: onContinue) {
+            Text("Continue")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, isCompact ? 5 : 7)
+        }
+        .buttonStyle(.glassProminent)
+        .frame(maxWidth: 430)
     }
 
     private var systemBackground: Color {
