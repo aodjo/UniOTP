@@ -148,11 +148,11 @@ struct OnboardingView: View {
         return OnboardingPhonePreview(step: page, isActive: isActive)
             .frame(width: width)
             .scaleEffect(
-                isActive ? zoom.scale : 0.92,
+                isActive ? zoom.scale : 0.86,
                 anchor: zoom.anchor
             )
-            .offset(y: isActive ? zoom.verticalOffset : 10)
-            .opacity(isActive ? 1 : 0.72)
+            .offset(y: isActive ? zoom.verticalOffset : 18)
+            .opacity(isActive ? 1 : 0.58)
             .zIndex(isActive ? 1 : 0)
             .animation(pageAnimation, value: isActive)
     }
@@ -161,21 +161,21 @@ struct OnboardingView: View {
         return switch page {
         case 1:
             PhoneZoom(
-                scale: 1.14,
-                anchor: UnitPoint(x: 0.5, y: 0.35),
-                verticalOffset: -4
+                scale: 1.45,
+                anchor: UnitPoint(x: 0.5, y: 0.34),
+                verticalOffset: -8
             )
         case 2:
             PhoneZoom(
-                scale: 1.22,
-                anchor: UnitPoint(x: 0.83, y: 0.16),
-                verticalOffset: -5
+                scale: 1.7,
+                anchor: UnitPoint(x: 0.83, y: 0.15),
+                verticalOffset: -9
             )
         case 3:
             PhoneZoom(
-                scale: 1.14,
-                anchor: UnitPoint(x: 0.5, y: 0.42),
-                verticalOffset: -4
+                scale: 1.45,
+                anchor: UnitPoint(x: 0.5, y: 0.4),
+                verticalOffset: -8
             )
         default:
             PhoneZoom(
