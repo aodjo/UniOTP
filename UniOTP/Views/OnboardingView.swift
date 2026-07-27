@@ -82,7 +82,7 @@ struct OnboardingView: View {
     ) -> some View {
         VStack(spacing: isCompact ? 10 : 18) {
             explanation(isCompact: isCompact)
-            movingPhone(width: phoneWidth, in: size)
+            focusedPhone(width: phoneWidth, in: size)
         }
     }
 
@@ -95,7 +95,7 @@ struct OnboardingView: View {
         )
 
         return HStack(spacing: 30) {
-            movingPhone(width: phoneWidth, in: size)
+            focusedPhone(width: phoneWidth, in: size)
 
             explanation(isCompact: true)
                 .frame(maxWidth: 430)
@@ -103,40 +103,17 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func movingPhone(width: CGFloat, in size: CGSize) -> some View {
-        let transform = phoneTransform(in: size)
+    private func focusedPhone(width: CGFloat, in size: CGSize) -> some View {
         let dragProgress = dragOffset / max(size.width, 1)
 
         return OnboardingPhonePreview(step: currentPage)
             .frame(width: width)
             .compositingGroup()
-            .scaleEffect(reduceMotion ? 1 : transform.scale)
-            .rotation3DEffect(
-                .degrees(
-                    reduceMotion
-                        ? 0
-                        : transform.pitch + dragProgress * 5
-                ),
-                axis: (x: 1, y: 0, z: 0),
-                perspective: 0.72
-            )
-            .rotation3DEffect(
-                .degrees(
-                    reduceMotion
-                        ? 0
-                        : transform.yaw - dragProgress * 24
-                ),
-                axis: (x: 0, y: 1, z: 0),
-                perspective: 0.72
-            )
-            .rotationEffect(
-                .degrees(reduceMotion ? 0 : transform.roll - dragProgress * 9)
+            .scaleEffect(
+                reduceMotion ? 1 : 1 - min(abs(dragProgress), 1) * 0.025
             )
             .offset(
-                x: reduceMotion
-                    ? 0
-                    : transform.x + dragOffset * 0.2,
-                y: reduceMotion ? 0 : transform.y
+                x: reduceMotion ? 0 : dragOffset * 0.08
             )
     }
 
@@ -235,49 +212,6 @@ struct OnboardingView: View {
         }
     }
 
-    private func phoneTransform(in size: CGSize) -> PhoneTransform {
-        let travel = min(size.width * 0.14, 56)
-
-        return switch currentPage {
-        case 1:
-            PhoneTransform(
-                x: -travel,
-                y: 8,
-                scale: 0.97,
-                roll: -9,
-                pitch: 4,
-                yaw: -21
-            )
-        case 2:
-            PhoneTransform(
-                x: travel,
-                y: -5,
-                scale: 1,
-                roll: 9,
-                pitch: -4,
-                yaw: 21
-            )
-        case 3:
-            PhoneTransform(
-                x: -travel * 0.55,
-                y: 7,
-                scale: 0.96,
-                roll: -7,
-                pitch: 5,
-                yaw: -16
-            )
-        default:
-            PhoneTransform(
-                x: 0,
-                y: 0,
-                scale: 1,
-                roll: 0,
-                pitch: 0,
-                yaw: 0
-            )
-        }
-    }
-
     private func pagingGesture(in width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 24)
             .updating($dragOffset) { value, state, _ in
@@ -325,15 +259,6 @@ struct OnboardingView: View {
     }
 }
 
-private struct PhoneTransform {
-    let x: CGFloat
-    let y: CGFloat
-    let scale: CGFloat
-    let roll: Double
-    let pitch: Double
-    let yaw: Double
-}
-
 private enum OnboardingPhoneScreen: Int {
     case accounts
     case addAccount
@@ -344,6 +269,7 @@ private struct OnboardingPhonePreview: View {
     let step: Int
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var focusedStep: Int?
 
     private let referenceWidth: CGFloat = 446
     private let referenceHeight: CGFloat = 900
@@ -369,6 +295,22 @@ private struct OnboardingPhonePreview: View {
         }
         .aspectRatio(referenceWidth / referenceHeight, contentMode: .fit)
         .accessibilityHidden(true)
+        .task(id: step) {
+            focusedStep = nil
+            guard step > 0 else { return }
+
+            if !reduceMotion {
+                try? await Task.sleep(for: .milliseconds(140))
+            }
+
+            withAnimation(
+                reduceMotion
+                    ? nil
+                    : .spring(response: 0.5, dampingFraction: 0.68)
+            ) {
+                focusedStep = step
+            }
+        }
     }
 
     private var device: some View {
@@ -518,7 +460,8 @@ private struct OnboardingPhonePreview: View {
                 Spacer()
                 previewToolbarButton(
                     systemImage: "plus",
-                    isHighlighted: screen == .addAccount
+                    isHighlighted: screen == .addAccount,
+                    isMagnified: focusedStep == 2
                 )
             }
             .padding(.horizontal, 22)
@@ -572,11 +515,12 @@ private struct OnboardingPhonePreview: View {
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
         .overlay {
-            if step == 1 {
+            if focusedStep == 1 {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .stroke(Color.accentColor.opacity(0.78), lineWidth: 3)
             }
         }
+        .scaleEffect(focusedStep == 1 ? 1.025 : 1)
         .padding(.horizontal, 18)
     }
 
@@ -644,6 +588,15 @@ private struct OnboardingPhonePreview: View {
                 }
             }
             .padding(.horizontal, 18)
+            .overlay {
+                if focusedStep == 3 {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(Color.accentColor.opacity(0.72), lineWidth: 3)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, -8)
+                }
+            }
+            .scaleEffect(focusedStep == 3 ? 1.015 : 1)
 
             Spacer()
         }
@@ -726,7 +679,8 @@ private struct OnboardingPhonePreview: View {
 
     private func previewToolbarButton(
         systemImage: String,
-        isHighlighted: Bool = false
+        isHighlighted: Bool = false,
+        isMagnified: Bool = false
     ) -> some View {
         Image(systemName: systemImage)
             .font(.system(size: 18, weight: .semibold))
@@ -745,9 +699,17 @@ private struct OnboardingPhonePreview: View {
                 if isHighlighted {
                     Circle()
                         .stroke(Color.accentColor.opacity(0.28), lineWidth: 10)
-                        .scaleEffect(1.25)
+                        .scaleEffect(isMagnified ? 1.42 : 1.15)
                 }
             }
+            .scaleEffect(isMagnified ? 1.6 : 1)
+            .shadow(
+                color: isMagnified
+                    ? Color.accentColor.opacity(0.38)
+                    : Color.clear,
+                radius: 18
+            )
+            .zIndex(isMagnified ? 1 : 0)
     }
 
     private func previewAccount(
