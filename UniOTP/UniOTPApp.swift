@@ -14,6 +14,8 @@ struct UniOTPApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppSettings.requiresAuthenticationKey)
     private var requiresAuthentication = true
+    @AppStorage(AppSettings.hasCompletedOnboardingKey)
+    private var hasCompletedOnboarding = false
 
     @State private var isUnlocked = false
     var sharedModelContainer: ModelContainer = {
@@ -50,19 +52,28 @@ struct UniOTPApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                #if os(macOS)
-                if isUnlocked || !requiresAuthentication {
-                    DesktopAccountListView()
+                if !hasCompletedOnboarding {
+                    OnboardingView {
+                        withAnimation(.smooth(duration: 0.45)) {
+                            hasCompletedOnboarding = true
+                        }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 } else {
-                    DesktopLockScreenView(isUnlocked: $isUnlocked)
+                    #if os(macOS)
+                    if isUnlocked || !requiresAuthentication {
+                        DesktopAccountListView()
+                    } else {
+                        DesktopLockScreenView(isUnlocked: $isUnlocked)
+                    }
+                    #else
+                    if isUnlocked || !requiresAuthentication {
+                        AccountListView()
+                    } else {
+                        LockScreenView(isUnlocked: $isUnlocked)
+                    }
+                    #endif
                 }
-                #else
-                if isUnlocked || !requiresAuthentication {
-                    AccountListView()
-                } else {
-                    LockScreenView(isUnlocked: $isUnlocked)
-                }
-                #endif
             }
             #if os(macOS)
             .frame(minWidth: 360, maxWidth: 360, minHeight: 520, maxHeight: 520)

@@ -12,6 +12,7 @@ enum AppSettings {
     static let clearsClipboardKey = "clearsClipboardAutomatically"
     static let clipboardClearDelayKey = "clipboardClearDelay"
     static let iCloudKeychainBackupKey = "iCloudKeychainBackup"
+    static let hasCompletedOnboardingKey = "hasCompletedOnboarding"
 
     static let defaultClipboardClearDelay = 30
 

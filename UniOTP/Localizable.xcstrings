@@ -596,6 +596,46 @@
           }
         }
       }
+    },
+    "What is UniOTP?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniOTP는 어떤 앱인가요?"
+          }
+        }
+      }
+    },
+    "UniOTP is an authenticator app that creates and manages the one-time verification codes used for two-factor authentication." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UniOTP는 2단계 인증에 사용하는 일회용 인증 코드를 생성하고 관리하는 인증 앱입니다."
+          }
+        }
+      }
+    },
+    "Add an account by scanning its QR code or entering the setup key." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR 코드를 스캔하거나 설정 키를 직접 입력해 계정을 추가할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
