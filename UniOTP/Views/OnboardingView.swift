@@ -109,22 +109,35 @@ struct OnboardingView: View {
 
         return OnboardingPhonePreview(step: currentPage)
             .frame(width: width)
+            .compositingGroup()
             .scaleEffect(reduceMotion ? 1 : transform.scale)
-            .rotationEffect(
-                .degrees(reduceMotion ? 0 : transform.roll - dragProgress * 4)
+            .rotation3DEffect(
+                .degrees(
+                    reduceMotion
+                        ? 0
+                        : transform.pitch + dragProgress * 5
+                ),
+                axis: (x: 1, y: 0, z: 0),
+                perspective: 0.72
             )
             .rotation3DEffect(
-                .degrees(reduceMotion ? 0 : transform.yaw - dragProgress * 10),
-                axis: (x: 0.08, y: 1, z: 0),
-                perspective: 0.58
+                .degrees(
+                    reduceMotion
+                        ? 0
+                        : transform.yaw - dragProgress * 24
+                ),
+                axis: (x: 0, y: 1, z: 0),
+                perspective: 0.72
+            )
+            .rotationEffect(
+                .degrees(reduceMotion ? 0 : transform.roll - dragProgress * 9)
             )
             .offset(
                 x: reduceMotion
                     ? 0
-                    : transform.x + dragOffset * 0.12,
+                    : transform.x + dragOffset * 0.2,
                 y: reduceMotion ? 0 : transform.y
             )
-            .animation(pageAnimation, value: currentPage)
     }
 
     private func explanation(isCompact: Bool) -> some View {
@@ -223,17 +236,45 @@ struct OnboardingView: View {
     }
 
     private func phoneTransform(in size: CGSize) -> PhoneTransform {
-        let travel = min(size.width * 0.085, 34)
+        let travel = min(size.width * 0.14, 56)
 
         return switch currentPage {
         case 1:
-            PhoneTransform(x: -travel, y: 3, scale: 1.015, roll: -4.5, yaw: -8)
+            PhoneTransform(
+                x: -travel,
+                y: 8,
+                scale: 0.97,
+                roll: -9,
+                pitch: 4,
+                yaw: -21
+            )
         case 2:
-            PhoneTransform(x: travel, y: -2, scale: 1.02, roll: 4.5, yaw: 8)
+            PhoneTransform(
+                x: travel,
+                y: -5,
+                scale: 1,
+                roll: 9,
+                pitch: -4,
+                yaw: 21
+            )
         case 3:
-            PhoneTransform(x: -travel * 0.45, y: 2, scale: 0.99, roll: -2, yaw: -5)
+            PhoneTransform(
+                x: -travel * 0.55,
+                y: 7,
+                scale: 0.96,
+                roll: -7,
+                pitch: 5,
+                yaw: -16
+            )
         default:
-            PhoneTransform(x: 0, y: 0, scale: 1, roll: 0, yaw: 0)
+            PhoneTransform(
+                x: 0,
+                y: 0,
+                scale: 1,
+                roll: 0,
+                pitch: 0,
+                yaw: 0
+            )
         }
     }
 
@@ -266,7 +307,11 @@ struct OnboardingView: View {
     private var pageAnimation: Animation? {
         reduceMotion
             ? nil
-            : .spring(response: 0.55, dampingFraction: 0.82)
+            : .spring(
+                response: 0.72,
+                dampingFraction: 0.86,
+                blendDuration: 0.12
+            )
     }
 
     private var systemBackground: Color {
@@ -285,6 +330,7 @@ private struct PhoneTransform {
     let y: CGFloat
     let scale: CGFloat
     let roll: Double
+    let pitch: Double
     let yaw: Double
 }
 
