@@ -13,6 +13,46 @@
         }
       }
     },
+    "1 Minute" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1분 후"
+          }
+        }
+      }
+    },
+    "2 Minutes" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2분 후"
+          }
+        }
+      }
+    },
+    "30 Seconds" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30초 후"
+          }
+        }
+      }
+    },
+    "About" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정보"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "ko" : {
@@ -39,6 +79,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "계정 추가"
+          }
+        }
+      }
+    },
+    "Add an Account" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계정 추가하기"
           }
         }
       }
@@ -73,12 +123,32 @@
         }
       }
     },
-    "Base32 secret" : {
+    "Are you sure you want to delete the account for %@?" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Base32 비밀 키"
+            "value" : "%@ 계정을 삭제하시겠습니까?"
+          }
+        }
+      }
+    },
+    "Authentication failed" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인증에 실패했습니다"
+          }
+        }
+      }
+    },
+    "Authentication uses Face ID, Touch ID, or your device passcode. Clipboard contents are only cleared if they have not changed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID, Touch ID 또는 기기 암호로 인증합니다. 클립보드는 복사한 내용이 변경되지 않은 경우에만 삭제됩니다."
           }
         }
       }
@@ -89,6 +159,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "뒤로"
+          }
+        }
+      }
+    },
+    "Back up secret keys with iCloud Keychain so they are available on your Apple devices. When off, secret keys remain only on this device; account names can still sync through CloudKit." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비밀 키를 iCloud 키체인에 백업하여 Apple 기기에서 사용할 수 있습니다. 끄면 비밀 키는 이 기기에만 남으며, 계정 이름은 CloudKit을 통해 계속 동기화될 수 있습니다."
+          }
+        }
+      }
+    },
+    "Base32 secret" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Base32 비밀 키"
           }
         }
       }
@@ -113,12 +203,43 @@
         }
       }
     },
+    "Clear After" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제 시간"
+          }
+        }
+      }
+    },
+    "Clear Clipboard Automatically" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클립보드 자동 삭제"
+          }
+        }
+      }
+    },
     "Clipboard is empty." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "클립보드가 비어 있습니다."
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속"
           }
         }
       }
@@ -145,12 +266,32 @@
         }
       }
     },
+    "Couldn’t Change Backup Setting" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "백업 설정을 변경할 수 없습니다"
+          }
+        }
+      }
+    },
     "Couldn't securely store the secret. %@" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "비밀 키를 안전하게 저장할 수 없습니다. %@"
+          }
+        }
+      }
+    },
+    "Data" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터"
           }
         }
       }
@@ -167,12 +308,32 @@
         }
       }
     },
+    "Delete Account" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계정 삭제"
+          }
+        }
+      }
+    },
     "Digits: %lld" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자릿수: %lld"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료"
           }
         }
       }
@@ -187,16 +348,6 @@
         }
       }
     },
-    "Enter Manually" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "직접 입력"
-          }
-        }
-      }
-    },
     "Enter an issuer or account name." : {
       "localizations" : {
         "ko" : {
@@ -207,12 +358,52 @@
         }
       }
     },
+    "Enter Manually" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "직접 입력"
+          }
+        }
+      }
+    },
+    "Get Started" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작하기"
+          }
+        }
+      }
+    },
+    "iCloud Keychain Backup" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 키체인 백업"
+          }
+        }
+      }
+    },
     "Issuer (e.g. GitHub)" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "발급자 (예: GitHub)"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음"
           }
         }
       }
@@ -237,6 +428,16 @@
         }
       }
     },
+    "OK" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인"
+          }
+        }
+      }
+    },
     "Paste otpauth:// link" : {
       "localizations" : {
         "ko" : {
@@ -253,6 +454,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "주기: %lld초"
+          }
+        }
+      }
+    },
+    "Require Authentication" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인증 잠금 사용"
           }
         }
       }
@@ -297,6 +508,36 @@
         }
       }
     },
+    "Secret keys will be removed from iCloud Keychain and kept only on this device. Other devices may lose access to these accounts." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비밀 키가 iCloud 키체인에서 제거되고 이 기기에만 보관됩니다. 다른 기기에서는 해당 계정을 사용하지 못할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Security" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보안"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정"
+          }
+        }
+      }
+    },
     "That is not a valid otpauth:// link." : {
       "localizations" : {
         "ko" : {
@@ -327,6 +568,26 @@
         }
       }
     },
+    "Turn Off" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끄기"
+          }
+        }
+      }
+    },
+    "Turn Off iCloud Keychain Backup?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 키체인 백업을 끄시겠습니까?"
+          }
+        }
+      }
+    },
     "UniOTP" : {
       "localizations" : {
         "ko" : {
@@ -337,22 +598,12 @@
         }
       }
     },
-    "Delete Account" : {
+    "UniOTP is an authenticator app that creates and manages the one-time verification codes used for two-factor authentication." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계정 삭제"
-          }
-        }
-      }
-    },
-    "Are you sure you want to delete the account for %@?" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 계정을 삭제하시겠습니까?"
+            "value" : "UniOTP는 2단계 인증에 사용하는 일회용 인증 코드를 생성하고 관리하는 인증 앱입니다."
           }
         }
       }
@@ -387,186 +638,6 @@
         }
       }
     },
-    "Authentication failed" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "인증에 실패했습니다"
-          }
-        }
-      }
-    },
-    "Require Authentication" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "인증 잠금 사용"
-          }
-        }
-      }
-    },
-    "Clear Clipboard Automatically" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "클립보드 자동 삭제"
-          }
-        }
-      }
-    },
-    "Clear After" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "삭제 시간"
-          }
-        }
-      }
-    },
-    "30 Seconds" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "30초 후"
-          }
-        }
-      }
-    },
-    "1 Minute" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1분 후"
-          }
-        }
-      }
-    },
-    "2 Minutes" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2분 후"
-          }
-        }
-      }
-    },
-    "Security" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보안"
-          }
-        }
-      }
-    },
-    "Authentication uses Face ID, Touch ID, or your device passcode. Clipboard contents are only cleared if they have not changed." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Face ID, Touch ID 또는 기기 암호로 인증합니다. 클립보드는 복사한 내용이 변경되지 않은 경우에만 삭제됩니다."
-          }
-        }
-      }
-    },
-    "Data" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데이터"
-          }
-        }
-      }
-    },
-    "iCloud Keychain Backup" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud 키체인 백업"
-          }
-        }
-      }
-    },
-    "Back up secret keys with iCloud Keychain so they are available on your Apple devices. When off, secret keys remain only on this device; account names can still sync through CloudKit." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "비밀 키를 iCloud 키체인에 백업하여 Apple 기기에서 사용할 수 있습니다. 끄면 비밀 키는 이 기기에만 남으며, 계정 이름은 CloudKit을 통해 계속 동기화될 수 있습니다."
-          }
-        }
-      }
-    },
-    "Turn Off iCloud Keychain Backup?" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud 키체인 백업을 끄시겠습니까?"
-          }
-        }
-      }
-    },
-    "Turn Off" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "끄기"
-          }
-        }
-      }
-    },
-    "Secret keys will be removed from iCloud Keychain and kept only on this device. Other devices may lose access to these accounts." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "비밀 키가 iCloud 키체인에서 제거되고 이 기기에만 보관됩니다. 다른 기기에서는 해당 계정을 사용하지 못할 수 있습니다."
-          }
-        }
-      }
-    },
-    "Couldn’t Change Backup Setting" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "백업 설정을 변경할 수 없습니다"
-          }
-        }
-      }
-    },
-    "OK" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "확인"
-          }
-        }
-      }
-    },
-    "About" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "정보"
-          }
-        }
-      }
-    },
     "Version" : {
       "localizations" : {
         "ko" : {
@@ -577,22 +648,42 @@
         }
       }
     },
-    "Settings" : {
+    "Main Screen" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "설정"
+            "value" : "메인 화면"
           }
         }
       }
     },
-    "Done" : {
+    "Tap a code to copy it. Press and hold an account to reorder it, or swipe to delete it." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "완료"
+            "value" : "코드를 탭해 복사하고, 계정을 길게 눌러 순서를 바꾸거나 스와이프해 삭제할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Tap + to scan a QR code, or choose manual entry to add a setup key." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+를 눌러 QR 코드를 스캔하거나 직접 입력으로 설정 키를 추가하세요."
+          }
+        }
+      }
+    },
+    "Require authentication, manage iCloud Keychain backup, and choose when copied codes are cleared." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인증 잠금과 iCloud 키체인 백업을 관리하고, 복사한 코드의 삭제 시간을 설정할 수 있습니다."
           }
         }
       }
@@ -603,86 +694,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "UniOTP는 어떤 앱인가요?"
-          }
-        }
-      }
-    },
-    "UniOTP is an authenticator app that creates and manages the one-time verification codes used for two-factor authentication." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "UniOTP는 2단계 인증에 사용하는 일회용 인증 코드를 생성하고 관리하는 인증 앱입니다."
-          }
-        }
-      }
-    },
-    "Add an account by scanning its QR code or entering the setup key." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR 코드를 스캔하거나 설정 키를 직접 입력해 계정을 추가할 수 있습니다."
-          }
-        }
-      }
-    },
-    "Codes refresh automatically. Tap a code to copy it." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "인증 코드는 자동으로 갱신되며, 코드를 탭하면 복사됩니다."
-          }
-        }
-      }
-    },
-    "Add an Account" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "계정 추가하기"
-          }
-        }
-      }
-    },
-    "Tap the + button in the top-right corner to add an account." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오른쪽 위의 + 버튼을 눌러 계정을 추가하세요."
-          }
-        }
-      }
-    },
-    "Next" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다음"
-          }
-        }
-      }
-    },
-    "Get Started" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시작하기"
-          }
-        }
-      }
-    },
-    "Continue" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "계속"
           }
         }
       }

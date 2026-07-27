@@ -37,10 +37,28 @@ final class UniOTPUITests: XCTestCase {
         XCTAssertTrue(nextButton.exists)
         nextButton.tap()
 
+        XCTAssertTrue(app.staticTexts["Main Screen"].waitForExistence(timeout: 2))
+        XCTAssertTrue(
+            app.staticTexts[
+                "Tap a code to copy it. Press and hold an account to reorder it, or swipe to delete it."
+            ].exists
+        )
+
+        app.buttons["Next"].tap()
+
         XCTAssertTrue(app.staticTexts["Add an Account"].waitForExistence(timeout: 2))
         XCTAssertTrue(
             app.staticTexts[
-                "Tap the + button in the top-right corner to add an account."
+                "Tap + to scan a QR code, or choose manual entry to add a setup key."
+            ].exists
+        )
+
+        app.buttons["Next"].tap()
+
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 2))
+        XCTAssertTrue(
+            app.staticTexts[
+                "Require authentication, manage iCloud Keychain backup, and choose when copied codes are cleared."
             ].exists
         )
         XCTAssertTrue(app.buttons["Get Started"].isHittable)
