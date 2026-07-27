@@ -18,7 +18,7 @@ struct OnboardingView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentPage = 0
-    @GestureState private var dragOffset: CGFloat = 0
+    @State private var dragOffset: CGFloat = 0
 
     private let pageCount = 4
 
@@ -28,7 +28,7 @@ struct OnboardingView: View {
 
             VStack(spacing: 12) {
                 GeometryReader { geometry in
-                    stage(in: geometry.size)
+                    carousel(in: geometry.size)
                         .contentShape(Rectangle())
                         .gesture(pagingGesture(in: geometry.size.width))
                 }
@@ -41,18 +41,39 @@ struct OnboardingView: View {
         }
     }
 
+    private func carousel(in size: CGSize) -> some View {
+        HStack(spacing: 0) {
+            ForEach(0..<pageCount, id: \.self) { page in
+                stage(for: page, in: size)
+                    .frame(width: size.width, height: size.height)
+                    .accessibilityHidden(page != currentPage)
+            }
+        }
+        .frame(
+            width: size.width * CGFloat(pageCount),
+            height: size.height,
+            alignment: .leading
+        )
+        .offset(
+            x: -CGFloat(currentPage) * size.width + dragOffset
+        )
+        .frame(width: size.width, height: size.height, alignment: .leading)
+        .clipped()
+    }
+
     @ViewBuilder
-    private func stage(in size: CGSize) -> some View {
+    private func stage(for page: Int, in size: CGSize) -> some View {
         if size.width > size.height * 1.15 {
-            horizontalStage(in: size)
+            horizontalStage(for: page, in: size)
         } else {
-            verticalStage(in: size)
+            verticalStage(for: page, in: size)
         }
     }
 
-    private func verticalStage(in size: CGSize) -> some View {
+    private func verticalStage(for page: Int, in size: CGSize) -> some View {
         ViewThatFits(in: .vertical) {
             verticalPage(
+                page: page,
                 phoneWidth: min(size.width * 0.58, 200),
                 isCompact: false,
                 in: size
@@ -60,6 +81,7 @@ struct OnboardingView: View {
             .padding(.vertical, 10)
 
             verticalPage(
+                page: page,
                 phoneWidth: min(size.width * 0.46, 160),
                 isCompact: true,
                 in: size
@@ -67,6 +89,7 @@ struct OnboardingView: View {
             .padding(.vertical, 6)
 
             verticalPage(
+                page: page,
                 phoneWidth: min(size.width * 0.32, 110),
                 isCompact: true,
                 in: size
@@ -76,17 +99,25 @@ struct OnboardingView: View {
     }
 
     private func verticalPage(
+        page: Int,
         phoneWidth: CGFloat,
         isCompact: Bool,
         in size: CGSize
     ) -> some View {
         VStack(spacing: isCompact ? 10 : 18) {
-            explanation(isCompact: isCompact)
-            focusedPhone(width: phoneWidth, in: size)
+            explanation(for: page, isCompact: isCompact)
+            phonePreview(
+                width: phoneWidth,
+                page: page,
+                isActive: page == currentPage
+            )
         }
     }
 
-    private func horizontalStage(in size: CGSize) -> some View {
+    private func horizontalStage(
+        for page: Int,
+        in size: CGSize
+    ) -> some View {
         let phoneAspectRatio: CGFloat = 900 / 446
         let phoneWidth = min(
             size.width * 0.27,
@@ -95,48 +126,48 @@ struct OnboardingView: View {
         )
 
         return HStack(spacing: 30) {
-            focusedPhone(width: phoneWidth, in: size)
+            phonePreview(
+                width: phoneWidth,
+                page: page,
+                isActive: page == currentPage
+            )
 
-            explanation(isCompact: true)
+            explanation(for: page, isCompact: true)
                 .frame(maxWidth: 430)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func focusedPhone(width: CGFloat, in size: CGSize) -> some View {
-        let dragProgress = dragOffset / max(size.width, 1)
-
-        return OnboardingPhonePreview(step: currentPage)
+    private func phonePreview(
+        width: CGFloat,
+        page: Int,
+        isActive: Bool
+    ) -> some View {
+        OnboardingPhonePreview(step: page, isActive: isActive)
             .frame(width: width)
-            .compositingGroup()
-            .scaleEffect(
-                reduceMotion ? 1 : 1 - min(abs(dragProgress), 1) * 0.025
-            )
-            .offset(
-                x: reduceMotion ? 0 : dragOffset * 0.08
-            )
     }
 
-    private func explanation(isCompact: Bool) -> some View {
+    private func explanation(
+        for page: Int,
+        isCompact: Bool
+    ) -> some View {
         VStack(spacing: isCompact ? 7 : 12) {
-            Text(title(for: currentPage))
+            Text(title(for: page))
                 .font(isCompact ? .title2.bold() : .largeTitle.bold())
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.82)
+                .lineLimit(1)
+                .minimumScaleFactor(0.68)
+                .allowsTightening(true)
+                .frame(maxWidth: 430)
 
-            Text(description(for: currentPage))
+            Text(description(for: page))
                 .font(isCompact ? .subheadline : .body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+                .lineLimit(isCompact ? 3 : 4)
+                .minimumScaleFactor(0.78)
                 .frame(maxWidth: 430)
         }
-        .id(currentPage)
-        .transition(
-            reduceMotion
-                ? .opacity
-                : .opacity.combined(with: .scale(scale: 0.97))
-        )
-        .animation(pageAnimation, value: currentPage)
     }
 
     private var pageIndicator: some View {
@@ -214,8 +245,17 @@ struct OnboardingView: View {
 
     private func pagingGesture(in width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 24)
-            .updating($dragOffset) { value, state, _ in
-                state = value.translation.width
+            .onChanged { value in
+                let translation = value.translation.width
+                let isDraggingPastFirstPage =
+                    currentPage == 0 && translation > 0
+                let isDraggingPastLastPage =
+                    currentPage == pageCount - 1 && translation < 0
+
+                dragOffset =
+                    isDraggingPastFirstPage || isDraggingPastLastPage
+                        ? translation * 0.22
+                        : translation
             }
             .onEnded { value in
                 let threshold = max(46, width * 0.14)
@@ -225,16 +265,24 @@ struct OnboardingView: View {
                     moveToPage(currentPage + 1)
                 } else if translation > threshold {
                     moveToPage(currentPage - 1)
+                } else {
+                    settleCarousel()
                 }
             }
     }
 
     private func moveToPage(_ page: Int) {
         let destination = min(max(page, 0), pageCount - 1)
-        guard destination != currentPage else { return }
 
         withAnimation(pageAnimation) {
             currentPage = destination
+            dragOffset = 0
+        }
+    }
+
+    private func settleCarousel() {
+        withAnimation(pageAnimation) {
+            dragOffset = 0
         }
     }
 
@@ -267,6 +315,7 @@ private enum OnboardingPhoneScreen: Int {
 
 private struct OnboardingPhonePreview: View {
     let step: Int
+    let isActive: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var focusedStep: Int?
@@ -295,9 +344,9 @@ private struct OnboardingPhonePreview: View {
         }
         .aspectRatio(referenceWidth / referenceHeight, contentMode: .fit)
         .accessibilityHidden(true)
-        .task(id: step) {
+        .task(id: isActive) {
             focusedStep = nil
-            guard step > 0 else { return }
+            guard isActive, step > 0 else { return }
 
             if !reduceMotion {
                 try? await Task.sleep(for: .milliseconds(140))

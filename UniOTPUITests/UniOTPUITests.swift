@@ -35,9 +35,13 @@ final class UniOTPUITests: XCTestCase {
 
         let nextButton = app.buttons["Next"]
         XCTAssertTrue(nextButton.exists)
-        nextButton.tap()
+        let mainScreenTitle = app.staticTexts["Main Screen"]
+        XCTAssertFalse(mainScreenTitle.isHittable)
 
-        XCTAssertTrue(app.staticTexts["Main Screen"].waitForExistence(timeout: 2))
+        app.swipeLeft()
+
+        XCTAssertTrue(mainScreenTitle.waitForExistence(timeout: 2))
+        XCTAssertTrue(mainScreenTitle.isHittable)
         XCTAssertTrue(
             app.staticTexts[
                 "Tap a code to copy it. Press and hold an account to reorder it, or swipe to delete it."
