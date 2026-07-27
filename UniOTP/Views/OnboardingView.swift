@@ -143,8 +143,47 @@ struct OnboardingView: View {
         page: Int,
         isActive: Bool
     ) -> some View {
-        OnboardingPhonePreview(step: page, isActive: isActive)
+        let zoom = phoneZoom(for: page)
+
+        return OnboardingPhonePreview(step: page, isActive: isActive)
             .frame(width: width)
+            .scaleEffect(
+                isActive ? zoom.scale : 0.92,
+                anchor: zoom.anchor
+            )
+            .offset(y: isActive ? zoom.verticalOffset : 10)
+            .opacity(isActive ? 1 : 0.72)
+            .zIndex(isActive ? 1 : 0)
+            .animation(pageAnimation, value: isActive)
+    }
+
+    private func phoneZoom(for page: Int) -> PhoneZoom {
+        return switch page {
+        case 1:
+            PhoneZoom(
+                scale: 1.14,
+                anchor: UnitPoint(x: 0.5, y: 0.35),
+                verticalOffset: -4
+            )
+        case 2:
+            PhoneZoom(
+                scale: 1.22,
+                anchor: UnitPoint(x: 0.83, y: 0.16),
+                verticalOffset: -5
+            )
+        case 3:
+            PhoneZoom(
+                scale: 1.14,
+                anchor: UnitPoint(x: 0.5, y: 0.42),
+                verticalOffset: -4
+            )
+        default:
+            PhoneZoom(
+                scale: 1,
+                anchor: .center,
+                verticalOffset: 0
+            )
+        }
     }
 
     private func explanation(
@@ -305,6 +344,12 @@ struct OnboardingView: View {
         Color.black
         #endif
     }
+}
+
+private struct PhoneZoom {
+    let scale: CGFloat
+    let anchor: UnitPoint
+    let verticalOffset: CGFloat
 }
 
 private enum OnboardingPhoneScreen: Int {
@@ -569,7 +614,7 @@ private struct OnboardingPhonePreview: View {
                     .stroke(Color.accentColor.opacity(0.78), lineWidth: 3)
             }
         }
-        .scaleEffect(focusedStep == 1 ? 1.025 : 1)
+        .scaleEffect(focusedStep == 1 ? 1.02 : 1)
         .padding(.horizontal, 18)
     }
 
@@ -645,7 +690,7 @@ private struct OnboardingPhonePreview: View {
                         .padding(.vertical, -8)
                 }
             }
-            .scaleEffect(focusedStep == 3 ? 1.015 : 1)
+            .scaleEffect(focusedStep == 3 ? 1.01 : 1)
 
             Spacer()
         }
@@ -748,15 +793,15 @@ private struct OnboardingPhonePreview: View {
                 if isHighlighted {
                     Circle()
                         .stroke(Color.accentColor.opacity(0.28), lineWidth: 10)
-                        .scaleEffect(isMagnified ? 1.42 : 1.15)
+                        .scaleEffect(isMagnified ? 1.18 : 1.08)
                 }
             }
-            .scaleEffect(isMagnified ? 1.6 : 1)
+            .scaleEffect(isMagnified ? 1.35 : 1)
             .shadow(
                 color: isMagnified
                     ? Color.accentColor.opacity(0.38)
                     : Color.clear,
-                radius: 18
+                radius: 12
             )
             .zIndex(isMagnified ? 1 : 0)
     }
