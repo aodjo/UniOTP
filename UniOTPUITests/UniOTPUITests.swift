@@ -23,14 +23,27 @@ final class UniOTPUITests: XCTestCase {
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testOnboardingExplainsAccountAddition() throws {
         let app = XCUIApplication()
+        app.launchArguments = [
+            "-hasCompletedOnboarding", "NO",
+            "-AppleLanguages", "(en)"
+        ]
         app.launch()
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
+        XCTAssertTrue(app.staticTexts["What is UniOTP?"].waitForExistence(timeout: 3))
+
+        let nextButton = app.buttons["Next"]
+        XCTAssertTrue(nextButton.exists)
+        nextButton.tap()
+
+        XCTAssertTrue(app.staticTexts["Add an Account"].waitForExistence(timeout: 2))
+        XCTAssertTrue(
+            app.staticTexts[
+                "Tap the + button in the top-right corner to add an account."
+            ].exists
+        )
+        XCTAssertTrue(app.buttons["Get Started"].isHittable)
     }
 
     @MainActor

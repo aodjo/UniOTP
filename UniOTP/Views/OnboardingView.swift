@@ -16,94 +16,148 @@ import AppKit
 struct OnboardingView: View {
     var onContinue: () -> Void
 
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                systemBackground
+    @State private var currentPage = 0
 
-                if geometry.size.width > geometry.size.height * 1.15 {
-                    horizontalContent(in: geometry.size)
-                } else {
-                    verticalContent(in: geometry.size)
-                }
+    private let pageCount = 2
+
+    var body: some View {
+        ZStack {
+            systemBackground
+
+            VStack(spacing: 12) {
+                pagedContent
+
+                pageIndicator
+                primaryButton
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+        }
+    }
+
+    @ViewBuilder
+    private var pagedContent: some View {
+        #if os(iOS)
+        TabView(selection: $currentPage) {
+            onboardingPage(0)
+                .tag(0)
+
+            onboardingPage(1)
+                .tag(1)
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        #else
+        onboardingPage(currentPage)
+            .id(currentPage)
+            .transition(.opacity.combined(with: .scale(scale: 0.985)))
+            .gesture(
+                DragGesture(minimumDistance: 30)
+                    .onEnded { value in
+                        if value.translation.width < -40 {
+                            moveToPage(currentPage + 1)
+                        } else if value.translation.width > 40 {
+                            moveToPage(currentPage - 1)
+                        }
+                    }
+            )
+        #endif
+    }
+
+    private func onboardingPage(_ page: Int) -> some View {
+        GeometryReader { geometry in
+            if geometry.size.width > geometry.size.height * 1.15 {
+                horizontalContent(page: page, in: geometry.size)
+            } else {
+                verticalContent(page: page, in: geometry.size)
             }
         }
     }
 
-    private func verticalContent(in size: CGSize) -> some View {
+    private func verticalContent(page: Int, in size: CGSize) -> some View {
         ViewThatFits(in: .vertical) {
             onboardingContent(
+                page: page,
                 phoneWidth: min(size.width * 0.52, 205),
                 isCompact: false
             )
-            .padding(.vertical, 16)
+            .padding(.vertical, 12)
 
             onboardingContent(
+                page: page,
                 phoneWidth: min(size.width * 0.45, 176),
                 isCompact: true
             )
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
 
             onboardingContent(
+                page: page,
                 phoneWidth: min(size.width * 0.31, 112),
                 isCompact: true
             )
-            .padding(.vertical, 8)
+            .padding(.vertical, 4)
         }
-        .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func horizontalContent(in size: CGSize) -> some View {
+    private func horizontalContent(page: Int, in size: CGSize) -> some View {
         let phoneAspectRatio: CGFloat = 884 / 430
         let phoneWidth = min(
             size.width * 0.26,
-            (size.height - 48) / phoneAspectRatio,
+            (size.height - 24) / phoneAspectRatio,
             228
         )
 
         return HStack(spacing: 28) {
-            OnboardingPhonePreview()
+            OnboardingPhonePreview(
+                highlightsAddButton: page == 1,
+                showsAccounts: page == 0
+            )
                 .frame(width: phoneWidth)
 
             VStack(spacing: 14) {
-                explanation(isCompact: true)
-                continueButton(isCompact: true)
+                explanation(page: page, isCompact: true)
+
+                Text(supplementalText(for: page))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
             .frame(maxWidth: 430)
         }
-        .padding(24)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func onboardingContent(
+        page: Int,
         phoneWidth: CGFloat,
         isCompact: Bool
     ) -> some View {
         VStack(spacing: isCompact ? 10 : 20) {
-            explanation(isCompact: isCompact)
+            explanation(page: page, isCompact: isCompact)
 
-            OnboardingPhonePreview()
+            OnboardingPhonePreview(
+                highlightsAddButton: page == 1,
+                showsAccounts: page == 0
+            )
                 .frame(width: phoneWidth)
 
-            Text("Add an account by scanning its QR code or entering the setup key.")
+            Text(supplementalText(for: page))
                 .font(isCompact ? .caption : .subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 430)
-
-            continueButton(isCompact: isCompact)
         }
     }
 
-    private func explanation(isCompact: Bool) -> some View {
+    private func explanation(page: Int, isCompact: Bool) -> some View {
         VStack(spacing: isCompact ? 6 : 12) {
-            Text("What is UniOTP?")
+            Text(title(for: page))
                 .font(isCompact ? .title2.bold() : .largeTitle.bold())
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.85)
 
-            Text("UniOTP is an authenticator app that creates and manages the one-time verification codes used for two-factor authentication.")
+            Text(description(for: page))
                 .font(isCompact ? .subheadline : .body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -111,15 +165,82 @@ struct OnboardingView: View {
         }
     }
 
-    private func continueButton(isCompact: Bool) -> some View {
-        Button(action: onContinue) {
-            Text("Continue")
+    private var pageIndicator: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<pageCount, id: \.self) { page in
+                Button {
+                    moveToPage(page)
+                } label: {
+                    Capsule()
+                        .fill(
+                            page == currentPage
+                                ? Color.accentColor
+                                : Color.secondary.opacity(0.28)
+                        )
+                        .frame(
+                            width: page == currentPage ? 20 : 7,
+                            height: 7
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    Text(verbatim: "\(page + 1) / \(pageCount)")
+                )
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: currentPage)
+    }
+
+    private var primaryButton: some View {
+        Button {
+            if currentPage == pageCount - 1 {
+                onContinue()
+            } else {
+                withAnimation(.smooth(duration: 0.45)) {
+                    currentPage += 1
+                }
+            }
+        } label: {
+            Text(primaryButtonTitle)
                 .font(.headline)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, isCompact ? 5 : 7)
+                .padding(.vertical, 7)
         }
         .buttonStyle(.glassProminent)
         .frame(maxWidth: 430)
+    }
+
+    private var primaryButtonTitle: LocalizedStringKey {
+        currentPage == pageCount - 1 ? "Get Started" : "Next"
+    }
+
+    private func moveToPage(_ page: Int) {
+        let destination = min(max(page, 0), pageCount - 1)
+        guard destination != currentPage else { return }
+
+        withAnimation(.smooth(duration: 0.35)) {
+            currentPage = destination
+        }
+    }
+
+    private func title(for page: Int) -> LocalizedStringKey {
+        page == 0 ? "What is UniOTP?" : "Add an Account"
+    }
+
+    private func description(for page: Int) -> LocalizedStringKey {
+        if page == 0 {
+            "UniOTP is an authenticator app that creates and manages the one-time verification codes used for two-factor authentication."
+        } else {
+            "Tap the + button in the top-right corner to add an account."
+        }
+    }
+
+    private func supplementalText(for page: Int) -> LocalizedStringKey {
+        if page == 0 {
+            "Codes refresh automatically. Tap a code to copy it."
+        } else {
+            "Add an account by scanning its QR code or entering the setup key."
+        }
     }
 
     private var systemBackground: Color {
@@ -134,6 +255,9 @@ struct OnboardingView: View {
 }
 
 private struct OnboardingPhonePreview: View {
+    var highlightsAddButton = false
+    var showsAccounts = true
+
     private let referenceWidth: CGFloat = 430
     private let referenceHeight: CGFloat = 884
 
@@ -184,7 +308,10 @@ private struct OnboardingPhonePreview: View {
                 HStack {
                     previewToolbarButton(systemImage: "gearshape")
                     Spacer()
-                    previewToolbarButton(systemImage: "plus")
+                    previewToolbarButton(
+                        systemImage: "plus",
+                        isHighlighted: highlightsAddButton
+                    )
                 }
                 .padding(.horizontal, 22)
                 .frame(height: 52)
@@ -198,44 +325,86 @@ private struct OnboardingPhonePreview: View {
                 .padding(.top, 6)
                 .padding(.bottom, 20)
 
-                VStack(spacing: 0) {
-                    previewAccount(
-                        issuer: "Parsec",
-                        account: "me@junx.dev",
-                        code: "794 475",
-                        letter: "P",
-                        remaining: 22,
-                        progress: 0.73
-                    )
+                if showsAccounts {
+                    VStack(spacing: 0) {
+                        previewAccount(
+                            issuer: "Parsec",
+                            account: "me@junx.dev",
+                            code: "794 475",
+                            letter: "P",
+                            remaining: 22,
+                            progress: 0.73
+                        )
 
-                    Divider()
-                        .padding(.leading, 80)
+                        Divider()
+                            .padding(.leading, 80)
 
-                    previewAccount(
-                        issuer: "Microsoft",
-                        account: "work@example.com",
-                        code: "376 521",
-                        letter: "M",
-                        remaining: 14,
-                        progress: 0.46
+                        previewAccount(
+                            issuer: "Microsoft",
+                            account: "work@example.com",
+                            code: "376 521",
+                            letter: "M",
+                            remaining: 14,
+                            progress: 0.46
+                        )
+                    }
+                    .background(
+                        previewRowBackground,
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous)
                     )
+                    .padding(.horizontal, 18)
+                } else {
+                    emptyState
+                        .padding(.top, 92)
                 }
-                .background(
-                    previewRowBackground,
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                )
-                .padding(.horizontal, 18)
 
                 Spacer()
             }
         }
     }
 
-    private func previewToolbarButton(systemImage: String) -> some View {
+    private func previewToolbarButton(
+        systemImage: String,
+        isHighlighted: Bool = false
+    ) -> some View {
         Image(systemName: systemImage)
             .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(isHighlighted ? Color.white : Color.primary)
             .frame(width: 42, height: 42)
-            .background(.thinMaterial, in: Circle())
+            .background {
+                if isHighlighted {
+                    Circle()
+                        .fill(Color.accentColor)
+                } else {
+                    Circle()
+                        .fill(.thinMaterial)
+                }
+            }
+            .overlay {
+                if isHighlighted {
+                    Circle()
+                        .stroke(Color.accentColor.opacity(0.28), lineWidth: 10)
+                        .scaleEffect(1.25)
+                }
+            }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 44))
+                .foregroundStyle(.secondary)
+
+            Text("No Accounts")
+                .font(.title3.bold())
+
+            Text("Add your first account to start generating verification codes.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 270)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func previewAccount(

@@ -627,6 +627,56 @@
         }
       }
     },
+    "Codes refresh automatically. Tap a code to copy it." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인증 코드는 자동으로 갱신되며, 코드를 탭하면 복사됩니다."
+          }
+        }
+      }
+    },
+    "Add an Account" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계정 추가하기"
+          }
+        }
+      }
+    },
+    "Tap the + button in the top-right corner to add an account." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오른쪽 위의 + 버튼을 눌러 계정을 추가하세요."
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음"
+          }
+        }
+      }
+    },
+    "Get Started" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작하기"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "ko" : {
