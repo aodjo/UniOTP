@@ -4,6 +4,8 @@
   "account_id": "ff3a009550868ab1237ca76d2ab8e08d",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-15",
+  // Apple token exchange uses redirect: "error" to reject redirects before forwarding credentials.
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },

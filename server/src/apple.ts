@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose'
+import { createRemoteJWKSet, errors, importPKCS8, jwtVerify, SignJWT } from 'jose'
 
 export interface AppleEnv {
   DB: D1Database
@@ -22,28 +22,65 @@ export async function digest(text:string) {
 function reject(status = 401, error = 'unauthorized'): never {
   throw Response.json({error}, {status,headers})
 }
+// Keep diagnostics independent of tokens, user identifiers and upstream response text.
+const loginErrors = {
+  state:'로그인 요청이 만료되었거나 이미 사용됐어요. 앱에서 다시 시작해 주세요.',
+  signing:'서버에서 Apple 로그인 요청에 서명하지 못했어요.',
+  client:'Apple에서 앱의 로그인 설정을 확인하지 못했어요.',
+  grant:'Apple에서 인증 코드를 확인하지 못했어요. 앱에서 다시 시작해 주세요.',
+  request:'Apple이 로그인 요청 형식을 확인하지 못했어요.',
+  connection:'Apple 인증 서버에 요청을 보내거나 응답을 받지 못했어요. 잠시 후 앱에서 다시 시도해 주세요.',
+  exchange:'Apple에서 인증 결과를 받지 못했어요. 잠시 후 앱에서 다시 시도해 주세요.',
+  keys:'Apple의 서명 키를 불러오지 못했어요. 잠시 후 앱에서 다시 시도해 주세요.',
+  nonce:'로그인 요청과 응답이 일치하지 않아요. 앱에서 다시 시작해 주세요.',
+  token:'Apple 로그인 응답을 확인하지 못했어요. 앱에서 다시 시작해 주세요.',
+  storage:'로그인 요청을 처리하지 못했어요. 잠시 후 앱에서 다시 시도해 주세요.'
+}
+class LoginError extends Error {
+  constructor(readonly reason:keyof typeof loginErrors) { super(loginErrors[reason]) }
+}
 async function identity(jwt:string, audience:string, nonce:string) {
   try {
     const {payload} = await jwtVerify(jwt, keys, {issuer, audience, algorithms:['RS256'],
       maxTokenAge:'5m', clockTolerance:5, requiredClaims:['exp','iat','sub','nonce']})
-    if (payload.aud !== audience || !payload.sub || payload.nonce !== nonce) reject()
+    if (payload.aud !== audience || !payload.sub) throw new LoginError('token')
+    if (payload.nonce !== nonce) throw new LoginError('nonce')
     return digest('apple:' + payload.sub)
-  } catch { return reject() }
+  } catch (error) {
+    if (audience !== servicesID) reject()
+    if (error instanceof LoginError) throw error
+    if (error instanceof errors.JWTClaimValidationFailed && error.claim === 'nonce') throw new LoginError('nonce')
+    if (error instanceof errors.JWKSTimeout || error instanceof errors.JWKSNoMatchingKey ||
+        (error instanceof errors.JOSEError && error.code === 'ERR_JOSE_GENERIC')) throw new LoginError('keys')
+    throw new LoginError('token')
+  }
 }
-async function webIdentity(code:string, nonce:string, env:AppleEnv) {
-  if (!env.APPLE_PRIVATE_KEY || !env.APPLE_KEY_ID) reject(503,'apple_configuration')
-  const key = await importPKCS8(env.APPLE_PRIVATE_KEY.trim(), 'ES256')
-  const clientSecret = await new SignJWT({}).setProtectedHeader({alg:'ES256',kid:env.APPLE_KEY_ID})
+async function clientAssertion(env:AppleEnv) {
+  if (!env.APPLE_PRIVATE_KEY || !env.APPLE_KEY_ID) throw new LoginError('signing')
+  const key = await importPKCS8(env.APPLE_PRIVATE_KEY.trim().replaceAll('\\n','\n'), 'ES256')
+  return new SignJWT({}).setProtectedHeader({alg:'ES256',kid:env.APPLE_KEY_ID.trim()})
     .setIssuer('85VUD9PZRQ').setSubject(servicesID).setAudience(issuer).setIssuedAt()
     .setExpirationTime('5m').sign(key)
+}
+async function webIdentity(code:string, nonce:string, env:AppleEnv) {
+  const clientSecret = await clientAssertion(env).catch(() => { throw new LoginError('signing') })
   const res = await fetch(issuer+'/auth/token', {
-    method:'POST', redirect:'error', body:new URLSearchParams({
+    method:'POST', redirect:'error',
+    headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},
+    body:new URLSearchParams({
       grant_type:'authorization_code', code, client_id:servicesID,
       client_secret:clientSecret, redirect_uri:callback
-    })
-  })
-  if (!res.ok) reject()
-  const tokens = await res.json<{id_token:string}>()
+    }).toString()
+  }).catch(() => { throw new LoginError('connection') })
+  const tokens = await res.json<{id_token?:string,error?:string}>().catch(() => null)
+  if (!res.ok || !tokens?.id_token) {
+    switch (tokens?.error) {
+      case 'invalid_client': throw new LoginError('client')
+      case 'invalid_grant': throw new LoginError('grant')
+      case 'invalid_request': throw new LoginError('request')
+      default: throw new LoginError('exchange')
+    }
+  }
   return identity(tokens.id_token,servicesID,nonce)
 }
 
@@ -78,14 +115,14 @@ async function callbackPage(request:Request, env:AppleEnv) {
   if (!valid(id) || !code) return page('로그인을 취소했어요. 앱으로 돌아가세요.')
   const row = await env.DB.prepare("SELECT nonce FROM apple_login WHERE id=? AND kind='web' AND expires>? AND owner IS NULL")
     .bind(id, now()).first<{nonce:string}>()
-  if (!row) reject()
+  if (!row) throw new LoginError('state')
   const owner = await webIdentity(code,row.nonce,env)
   // A browser-only confirmation prevents someone who sent the login URL
   // to another device from collecting a session just by polling the Worker.
   const pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000000).padStart(8,'0')
   const result = await env.DB.prepare('UPDATE apple_login SET owner=?,confirmation=? WHERE id=? AND owner IS NULL AND expires>?')
     .bind(owner,await digest(id+':'+pin),id,now()).run()
-  if (!result.meta.changes) reject()
+  if (!result.meta.changes) throw new LoginError('state')
   return page('로그인을 시작한 UniOTP 앱에만 입력하세요.<h1 style="letter-spacing:4px">'+pin+'</h1>다른 사람에게 이 번호를 알려주지 마세요.')
 }
 
@@ -94,7 +131,10 @@ export async function apple(request:Request, env:AppleEnv, action:string) {
   if (Number(request.headers.get('Content-Length') ?? '0') > 16384 || request.headers.has('Transfer-Encoding')) reject(413)
   if (action === 'callback') {
     try { return await callbackPage(request,env) }
-    catch { return page('로그인을 확인하지 못했어요. 앱에서 다시 시작해 주세요.') }
+    catch (error) {
+      const reason = error instanceof LoginError ? error.reason : 'storage'
+      return page(loginErrors[reason] + '<p style="color:#666;font-size:14px">Apple · ' + reason + '</p>')
+    }
   }
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) reject(415)
   const data = await request.json<Record<string,string>>().catch(() => reject(400))
