@@ -402,7 +402,7 @@ el('reveal').onclick = () => {
   show('copyKey',visible)
 }
 el('copyKey').onclick = () => copy(value('key'))
-el('disconnect').onclick = () => confirmChange('동기화를 해제할까요?',
+el('disconnect').onclick = () => confirmChange('이 기기에서 로그아웃할까요?',
   '보관함은 서버에 남아요. 다시 로그인할 때 다른 기기의 승인이나 복구 키가 필요해요.', async () => {
     if (!state?.link || syncing || state.link.dirty) { notify('동기화가 끝난 후 다시 시도해 주세요.'); return }
     try {

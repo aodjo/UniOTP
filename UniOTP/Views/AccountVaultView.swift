@@ -156,8 +156,8 @@ struct AccountVaultView: View {
                 Text("이 기기에 저장된 기존 OTP를 암호화해 \(identity.email ?? "") 계정에 연결해요. 원본은 그대로 남아요.")
             }
         }
-        .alert("이 기기의 연결을 해제할까요?", isPresented:$confirmDisconnect) {
-            Button("연결 해제", role:.destructive) {
+        .alert("이 기기에서 로그아웃할까요?", isPresented:$confirmDisconnect) {
+            Button("로그아웃", role:.destructive) {
                 run {
                     try vault.disconnect()
                     reveal = false
@@ -217,13 +217,18 @@ struct AccountVaultView: View {
                 .disabled(vault.expired || vault.needsLogin)
             }
             recoverySection
-            #if os(macOS)
-            disconnectButton.buttonStyle(.bordered).controlSize(.regular).font(.body)
-                .frame(maxWidth:.infinity,alignment:.trailing)
-            #else
+            #if os(iOS)
             Section { disconnectButton }
             #endif
         }
+    }
+
+    @ViewBuilder private var disconnectFooter: some View {
+        #if os(macOS)
+        disconnectButton.buttonStyle(.bordered).controlSize(.regular).font(.body)
+            .frame(maxWidth:.infinity,alignment:.trailing)
+            .padding(.top, 6)
+        #endif
     }
 
     private var recoverySection: some View {
@@ -235,7 +240,10 @@ struct AccountVaultView: View {
             } label: { Label("복구 키",systemImage:"key") }
             recoveryKey
         } footer: {
-            if reveal { recoveryHint }
+            VStack(alignment:.leading, spacing:10) {
+                if reveal { recoveryHint }
+                if vault.linked { disconnectFooter }
+            }
         }
     }
 
@@ -251,7 +259,12 @@ struct AccountVaultView: View {
     }
 
     private var disconnectButton: some View {
-        return Button("연결 해제", role:.destructive) { confirmDisconnect = true }
+        #if os(macOS)
+        let role: ButtonRole? = nil
+        #else
+        let role: ButtonRole? = .destructive
+        #endif
+        return Button("로그아웃", role:role) { confirmDisconnect = true }
             .disabled(vault.legacy || vault.refreshing || vault.unsent)
     }
 
