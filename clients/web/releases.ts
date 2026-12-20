@@ -1,6 +1,6 @@
 import {native} from './bridge'
 
-interface Build {version:string, dismissed?:string, platform:'Windows-x64'|'Windows-arm64'|'Android'}
+interface Build {version:string, dismissed?:string, play?:boolean, platform:'Windows-x64'|'Windows-arm64'|'Android'}
 interface Release {
   tag_name:string, draft:boolean, prerelease:boolean, assets:{name:string,state:string}[]
 }
@@ -80,6 +80,11 @@ export function releaseUpdates(notify:(message:string)=>void, ready:()=>boolean)
         else { try { dismissed=localStorage.getItem(dismissKey) || '' } catch {} }
         document.getElementById('version')!.textContent=build.version
       }
+      if (build.play) {
+        nextCheck=Infinity
+        if (manual) await native('openRelease')
+        return
+      }
       const releases=JSON.parse(await native<string>('releases'))
       const newest=latest(releases,build)
       tag=newest && compare(newest, build.version)>0 ? newest : undefined
@@ -93,7 +98,7 @@ export function releaseUpdates(notify:(message:string)=>void, ready:()=>boolean)
     } finally {
       checking=false
       checkButton.disabled=false
-      checkButton.textContent=tag ? '업데이트 보기' : '업데이트 확인'
+      checkButton.textContent=build?.play ? 'Google Play에서 업데이트 확인' : tag ? '업데이트 보기' : '업데이트 확인'
     }
   }
   return check

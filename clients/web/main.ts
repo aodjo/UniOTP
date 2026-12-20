@@ -417,6 +417,21 @@ el('disconnect').onclick = () => confirmChange('이 기기에서 로그아웃할
     } catch (e) {notify(describe(e))}
   })
 
+if (ANDROID) {
+  const policyLinks = document.createElement('div')
+  policyLinks.className = 'accountLinks'
+  for (const op of ['privacy','deleteAccountPage']) {
+    const openPage = () => void native(op).catch(() => notify('브라우저를 열지 못했어요.'))
+    el(op).onclick = openPage
+    const link = document.createElement('button')
+    link.type = 'button'
+    link.textContent = el(op).textContent
+    link.onclick = openPage
+    policyLinks.append(link)
+  }
+  el('accountForm').append(policyLinks)
+}
+
 el('settings').onclick = () => {
   if (ANDROID) mobile.options(!!lock)
   open('options')

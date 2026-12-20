@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net/";
     private static final String HOME = ORIGIN + "index.html";
     private static final String ENDPOINT = "https://uniotp-sync.aod-jo.workers.dev/v1/vault";
+    private static final boolean PLAY = "play".equals(BuildConfig.BUILD_TYPE);
     private static final String ALIAS = "UniOTP.local.v1";
     private static final ExecutorService DISK = Executors.newSingleThreadExecutor();
     private static final ExecutorService NETWORK = Executors.newFixedThreadPool(2);
@@ -119,6 +120,8 @@ public final class MainActivity extends Activity {
             if (!"true".equals(handled)) moveTaskToBack(true);
         });
     }
+    // Android 13+ uses the OnBackInvokedCallback registered in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed() { handleBack(); }
     @Override protected void onStop() {
         if (picker == null && camera == null) web.evaluateJavascript("window.hideApp?.()", null);
@@ -160,11 +163,21 @@ public final class MainActivity extends Activity {
                         respond(id,true,false);
                         return;
                     }
-                    if ("openRelease".equals(op)) {
-                        String tag = args.optString("tag");
-                        if (!tag.matches("v?[0-9]{1,9}[.][0-9]{1,9}[.][0-9]{1,9}")) { respond(id,null,true); return; }
+                    if ("openRelease".equals(op) || "privacy".equals(op) || "deleteAccountPage".equals(op)) {
+                        String url;
+                        if ("privacy".equals(op)) {
+                            url = "https://uniotp-sync.aod-jo.workers.dev/privacy";
+                        } else if ("deleteAccountPage".equals(op)) {
+                            url = "https://uniotp-sync.aod-jo.workers.dev/delete-account";
+                        } else if (PLAY) {
+                            url = "https://play.google.com/store/apps/details?id=" + getPackageName();
+                        } else {
+                            String tag = args.optString("tag");
+                            if (!tag.matches("v?[0-9]{1,9}[.][0-9]{1,9}[.][0-9]{1,9}")) { respond(id,null,true); return; }
+                            url = "https://github.com/aodjo/UniOTP/releases/tag/" + tag;
+                        }
                         try {
-                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aodjo/UniOTP/releases/tag/" + tag)));
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                             respond(id,true,false);
                         } catch (ActivityNotFoundException e) { respond(id,null,true); }
                         return;
@@ -203,6 +216,7 @@ public final class MainActivity extends Activity {
                         try {
                             Object value = switch (op) {
                                 case "buildInfo" -> new JSONObject().put("platform", "Android")
+                                    .put("play", PLAY)
                                     .put("dismissed", preferences.getString("dismissedReleaseVersion", ""))
                                     .put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
                                 case "releases" -> getReleases();
