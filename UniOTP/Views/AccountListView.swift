@@ -9,12 +9,9 @@ import SwiftUI
 import SwiftData
 
 struct AccountListView: View {
-    @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
-    @Query(sort: \OTPAccount.sortIndex) private var storedAccounts: [OTPAccount]
-    private let vault = AppleVault.shared
-    private let updates = CloudAccountUpdates.shared
-    private var accounts: [OTPAccount] { updates.visible(storedAccounts) }
+    private let vault = AccountVault.shared
+    private var accounts: [OTPAccount] { vault.linked ? vault.rows : [] }
 
     @State private var showingAddSheet = false
     @State private var copiedAccountID: PersistentIdentifier?
@@ -40,32 +37,23 @@ struct AccountListView: View {
                     accountList
                 }
             }
-            .navigationTitle(vault.active ? "UniOTP · Apple" : "UniOTP")
+            .navigationTitle("UniOTP")
             .task(id: scenePhase) {
-                if scenePhase == .active { await updates.refreshWhileVisible() }
+                if scenePhase == .active { await vault.refreshWhileVisible() }
             }
             .refreshable {
                 if vault.active { await vault.refresh() }
-                else { await updates.refreshAndWait() }
             }
             .alert("Couldn’t save changes. Try again.", isPresented: $showingSaveError) {
                 Button("OK", role: .cancel) {}
             }
             .toolbar {
                 #if os(iOS)
-                if (vault.active ? vault.failure != nil : updates.failed) || accounts.isEmpty {
+                if vault.active && (vault.failure != nil || accounts.isEmpty) {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            if vault.active { Task { await vault.refresh() } }
-                            else { updates.refresh() }
-                        } label: {
-                            if vault.active {
-                                Label("보관함 동기화", systemImage: vault.failure == nil ? "arrow.clockwise" : "icloud.slash")
-                            } else {
-                                Label("Refresh from iCloud", systemImage: updates.failed ? "icloud.slash" : "arrow.clockwise")
-                            }
-                        }
-                        .disabled(vault.active ? vault.refreshing : updates.refreshing)
+                        Button { Task { await vault.refresh() } } label: {
+                            Label("보관함 동기화", systemImage: "arrow.clockwise")
+                        }.disabled(vault.refreshing)
                     }
                 }
                 ToolbarItem(placement: .topBarLeading) {
@@ -119,7 +107,7 @@ struct AccountListView: View {
         let rows = accounts
         return MobileAccountRows(
             rows: rows,
-            canReorder: rows.count > 1 && rows.allSatisfy { vault.active ? $0.vaultSecret != nil : $0.modelContext === modelContext },
+            canReorder: rows.count > 1 && rows.allSatisfy { $0.vaultSecret != nil },
             copy: copy,
             delete: { account in
                 accountToDelete = account
@@ -146,7 +134,7 @@ struct AccountListView: View {
                         Label("Delete", systemImage: "trash")
                     }
                     .tint(.red)
-                    .disabled(account.modelContext == nil && account.vaultSecret == nil)
+                    .disabled(account.vaultSecret == nil)
                 }
                 .swipeActions(edge: .leading, allowsFullSwipe: false) {
                     Button {
@@ -218,14 +206,11 @@ struct AccountListView: View {
     }
 
     private func deleteAccount(_ account: OTPAccount) {
-        guard account.modelContext === modelContext || account.vaultSecret != nil else { return }
-        let id = account.secretID
+        guard account.vaultSecret != nil else { return }
         do {
             try withAnimation(.smooth(duration: 0.35)) {
-                if account.vaultSecret != nil { try vault.remove(account) }
-                else if !vault.active { try account.deleteAndSave(in: modelContext) }
+                try vault.remove(account)
             }
-            if !vault.active { updates.deletedLocally(id) }
         } catch {
             showingSaveError = true
         }
@@ -235,7 +220,7 @@ struct AccountListView: View {
     private func promptDelete(at offsets: IndexSet) {
         let accounts = self.accounts
         guard let index = offsets.first, accounts.indices.contains(index),
-              accounts[index].modelContext != nil else { return }
+              accounts[index].vaultSecret != nil else { return }
         accountToDelete = accounts[index]
         showingDeleteAlert = true
     }
@@ -266,14 +251,9 @@ struct AccountListView: View {
     private func saveOrder(_ original: [OTPAccount], _ reordered: [OTPAccount]) -> Bool {
         // Do not overwrite a remote change that arrived while the row was lifted.
         guard accounts.map(\.persistentModelID) == original.map(\.persistentModelID),
-              reordered.allSatisfy({ vault.active ? $0.vaultSecret != nil : $0.modelContext === modelContext }) else { return false }
+              reordered.allSatisfy({ $0.vaultSecret != nil }) else { return false }
         do {
-            if vault.active {
-                try vault.reorder(reordered)
-            } else {
-                try OTPAccount.saveOrder(reordered, in: modelContext)
-                updates.reorderedLocally(reordered)
-            }
+            try vault.reorder(reordered)
             return true
         } catch {
             showingSaveError = true

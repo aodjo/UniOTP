@@ -6,12 +6,12 @@ import SwiftData
 /// A separate encrypted snapshot keeps the original iCloud store intact. Linked
 /// rows are transient and are never inserted into a CloudKit-backed context.
 @MainActor @Observable
-final class AppleVault {
-    static let shared = AppleVault()
+final class AccountVault {
+    static let shared = AccountVault()
     private static let deviceKey = "apple-vault-device-v1"
 
     private struct Local: Codable, Equatable {
-        var login: AppleSession
+        var login: AccountSession
         var recovery: String
         var document: VaultDocument
         var revision: Int
@@ -25,7 +25,7 @@ final class AppleVault {
         }
 
         func client() throws -> VaultClient {
-            try VaultClient(recoveryKey: recovery, appleSession: login.session)
+            try VaultClient(recoveryKey: recovery, accountSession: login.session)
         }
     }
     private var local: Local?
@@ -33,8 +33,14 @@ final class AppleVault {
     private(set) var failure: String?
     private(set) var unreadable = false
     private(set) var refreshing = false
+    private(set) var needsLogin = false
     private var retry = Date.distantPast
+    var email: String? { local?.login.email }
+    var legacy: Bool { local != nil && email == nil }
     var active: Bool { (local?.revision ?? 0) > 0 }
+    // Once linked, the encrypted device snapshot also works offline.
+    var linked: Bool { active && !legacy }
+    var linkedBefore: Bool { UserDefaults.standard.bool(forKey:"uniotp.hasLinkedAccount") }
     var pending: Bool { local?.revision == 0 }
     var recovery: String? { local?.recovery }
     var unsent: Bool { local?.dirty == true }
@@ -81,6 +87,7 @@ final class AppleVault {
 
     private func rebuild() {
         guard active, let local else { rows = []; return }
+        if linked && !linkedBefore { UserDefaults.standard.set(true, forKey:"uniotp.hasLinkedAccount") }
         let previous = Dictionary(uniqueKeysWithValues: rows.map { ($0.secretID, $0) })
         rows = local.document.accounts.enumerated().map { index, a in
             let row = previous[a.id.uuidString] ?? OTPAccount(
@@ -94,14 +101,59 @@ final class AppleVault {
         }
     }
 
-    func resume(_ login: AppleSession) async throws -> Bool {
+    func refreshWhileVisible() async {
+        while !Task.isCancelled {
+            await refresh()
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+        }
+    }
+
+    func devices() async throws -> AccountLogin.DeviceList {
+        guard let local, !legacy else { throw VaultClient.Failure.invalidKey }
+        return try await AccountLogin.post("devices", [:], session:local.login.session)
+    }
+
+    func revoke(_ id:String) async throws {
+        guard let local, !legacy else { throw VaultClient.Failure.invalidKey }
+        let _: AccountLogin.Empty = try await AccountLogin.post("revoke", ["id":id], session:local.login.session)
+    }
+
+    // Keep the original encrypted file and key. Never replace local edits with a fresh empty document.
+    func transfer(to login: AccountSession) async throws {
+        guard let old = local, legacy, login.email != nil, old.revision > 0 else {
+            throw VaultClient.Failure.invalidKey
+        }
+        if !login.existing {
+            let _: AccountLogin.Empty = try await AccountLogin.post("migrate",
+                ["previous":old.login.session, "auth":try old.client().token], session:login.session)
+        }
+        let client = try VaultClient(recoveryKey:old.recovery, accountSession:login.session)
+        guard let snapshot = try await client.fetch(), var current = local, current.login.session == old.login.session,
+              snapshot.revision >= current.revision else {
+            throw VaultClient.Failure.invalidKey
+        }
+        current.login = login
+        current.document = current.dirty ? merged(current, snapshot.document) : snapshot.document
+        current.revision = snapshot.revision
+        try save(current)
+        needsLogin = false
+        failure = nil
+        await refresh()
+    }
+
+    func resume(_ login: AccountSession) async throws -> Bool {
         guard var saved = local else { return false }
+        if legacy && saved.revision == 0 && !login.existing {
+            saved.login = login
+            try save(saved)
+        }
         guard saved.login.owner == login.owner else { throw VaultClient.Failure.invalidKey }
         if saved.revision == 0 {
             if login.existing { try await join(login, recovery: saved.recovery) }
             else { try await create(login, accounts: nil) }
         } else {
             saved.login = login
+            needsLogin = false
             try save(saved)
             failure = nil
             await refresh()
@@ -121,20 +173,7 @@ final class AppleVault {
         }
     }
 
-    func importOriginal(_ accounts: [OTPAccount]) throws -> Int {
-        guard let local, active else { throw VaultClient.Failure.invalidDocument }
-        let known = Set(local.document.accounts.map(\.id)).union(local.document.deleted)
-        let additions = try export(accounts.filter {
-            guard let id = UUID(uuidString: $0.secretID) else { return false }
-            return !known.contains(id)
-        })
-        if !additions.isEmpty {
-            try edit { $0.accounts.append(contentsOf: additions) }
-        }
-        return additions.count
-    }
-
-    func create(_ login: AppleSession, accounts: [OTPAccount]?) async throws {
+    func create(_ login: AccountSession, accounts: [OTPAccount]?) async throws {
         guard !active, !login.existing else { throw VaultClient.Failure.conflict }
         if let accounts {
             let entries = try export(accounts)
@@ -159,37 +198,49 @@ final class AppleVault {
         failure = nil
     }
 
-    func join(_ login: AppleSession, recovery: String) async throws {
+    func join(_ login: AccountSession, recovery: String, originals: [OTPAccount] = []) async throws {
         guard !active, login.existing else { throw VaultClient.Failure.conflict }
-        let client = try VaultClient(recoveryKey: recovery, appleSession: login.session)
+        let client = try VaultClient(recoveryKey: recovery, accountSession: login.session)
         guard let remote = try await client.fetch(), !active else { throw VaultClient.Failure.invalidResponse }
-        try save(Local(login: login, recovery: recovery, document: remote.document, revision: remote.revision))
+        var next = Local(login: login, recovery: recovery, document: remote.document, revision: remote.revision)
+        if !originals.isEmpty && !linkedBefore {
+            let known = Set(next.document.accounts.map(\.id)).union(next.document.deleted)
+            let additions = try export(originals.filter {
+                guard let id = UUID(uuidString:$0.secretID) else { return false }
+                return !known.contains(id)
+            })
+            next.document.accounts.append(contentsOf:additions)
+            next.dirty = !additions.isEmpty
+        }
+        try save(next)
         failure = nil
     }
 
-    func pendingRequest() async throws -> AppleLogin.Approval? {
+    func pendingRequest() async throws -> AccountLogin.Approval? {
         guard let local, active else { return nil }
-        let reply: AppleLogin.Pending = try await AppleLogin.post("pending", ["auth":local.client().token],
+        let reply: AccountLogin.Pending = try await AccountLogin.post("pending", ["auth":local.client().token],
                                                                  session:local.login.session)
+        guard self.local?.login.session == local.login.session else { return nil }
         return reply.request
     }
-    func approve(_ request: AppleLogin.Approval) async throws {
+    func approve(_ request: AccountLogin.Approval) async throws {
         guard let local, active else { return }
-        try await AppleLogin.approve(request, session:local.login.session, recovery:local.recovery)
+        try await AccountLogin.approve(request, session:local.login.session, recovery:local.recovery)
     }
     func disconnect() throws {
         guard let local, active, !local.dirty, !refreshing else { throw VaultClient.Failure.conflict }
         try FileManager.default.removeItem(at: path)
+        needsLogin = false
         self.local = nil
         rows = []
         failure = nil
         Task {
-            let _: AppleLogin.Empty? = try? await AppleLogin.post("logout", [:], session:local.login.session)
+            let _: AccountLogin.Empty? = try? await AccountLogin.post("logout", [:], session:local.login.session)
         }
     }
 
     private func edit(moved: Bool = false, mutate: (inout VaultDocument) throws -> Void) throws {
-        guard var next = local, active else { throw VaultClient.Failure.invalidDocument }
+        guard var next = local, linked else { throw VaultClient.Failure.invalidDocument }
         try mutate(&next.document)
         next.dirty = true
         next.reordered = next.reordered || moved
@@ -233,8 +284,8 @@ final class AppleVault {
     }
 
     func refresh() async {
-        guard let original = local, active, !refreshing, Date() >= retry else { return }
-        guard !expired else { failure = "Apple 계정으로 다시 로그인해 주세요."; return }
+        guard let original = local, active, !needsLogin, !refreshing, Date() >= retry else { return }
+        guard !expired else { failure = "UniOTP 계정으로 다시 로그인해 주세요."; return }
         refreshing = true
         defer { refreshing = false }
         do {
@@ -254,11 +305,21 @@ final class AppleVault {
             guard local == original else { return }
             if next != original { try save(next) }
             failure = nil
+        } catch VaultClient.Failure.http(404) where legacy {
+            guard local?.login.session == original.login.session else { return }
+            needsLogin = true
+            failure = "기존 OTP를 유지하고 있어요. 이전한 UniOTP 계정으로 로그인해 주세요."
         } catch VaultClient.Failure.http(401) {
-            failure = "Apple 계정으로 다시 로그인해 주세요."
+            guard local?.login.session == original.login.session else { return }
+            needsLogin = true
+            failure = "UniOTP 계정으로 다시 로그인해 주세요."
         } catch VaultClient.Failure.http(429) {
+            guard local?.login.session == original.login.session else { return }
             retry = Date().addingTimeInterval(60)
             failure = "잠시 후 동기화를 다시 시도할게요."
-        } catch { failure = "동기화 대기 중 · 이 기기의 변경 사항은 유지돼요." }
+        } catch {
+            guard local?.login.session == original.login.session else { return }
+            failure = "동기화 대기 중 · 이 기기의 변경 사항은 유지돼요."
+        }
     }
 }

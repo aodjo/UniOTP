@@ -53,12 +53,12 @@ enum KeychainStore {
         return query
     }
 
-    /// Stores (or replaces) the secret for `id` using the current backup setting.
+    /// Stores (or replaces) the secret for `id` on this device.
     static func save(_ secret: Data, id: String) throws {
         try save(
             secret,
             id: id,
-            synchronizable: AppSettings.isICloudKeychainBackupEnabled
+            synchronizable: false
         )
     }
 

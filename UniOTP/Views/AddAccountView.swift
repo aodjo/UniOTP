@@ -14,10 +14,6 @@ import UniformTypeIdentifiers
 
 struct AddAccountView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
-
-    @Query(sort: \OTPAccount.sortIndex) private var accounts: [OTPAccount]
-
     @State private var issuer = ""
     @State private var account = ""
     @State private var secret = ""
@@ -209,10 +205,6 @@ struct AddAccountView: View {
         }
     }
 
-    private func nextSortIndex() -> Int {
-        (accounts.map(\.sortIndex).max() ?? -1) + 1
-    }
-
     private func save() {
         guard hasDisplayName else {
             errorMessage = String(localized: "Enter an issuer or account name.")
@@ -223,22 +215,8 @@ struct AddAccountView: View {
             return
         }
         do {
-            if AppleVault.shared.active {
-                try AppleVault.shared.add(secret: secretData, issuer: trimmedIssuer, account: trimmedAccount,
-                                          algorithm: algorithm, digits: digits, period: period)
-                dismiss()
-                return
-            }
-            try OTPAccount.create(
-                secret: secretData,
-                issuer: trimmedIssuer,
-                account: trimmedAccount,
-                algorithm: algorithm,
-                digits: digits,
-                period: period,
-                sortIndex: nextSortIndex(),
-                in: modelContext
-            )
+            try AccountVault.shared.add(secret:secretData, issuer:trimmedIssuer, account:trimmedAccount,
+                                        algorithm:algorithm, digits:digits, period:period)
             dismiss()
         } catch {
             errorMessage = String(localized: "Couldn't securely store the secret. \(error.localizedDescription)")
@@ -329,16 +307,12 @@ struct AddAccountView: View {
         }
         // Import directly rather than pre-filling, since scanned/pasted URIs are complete.
         do {
-            if AppleVault.shared.active {
-                guard uri.type == .totp else {
-                    errorMessage = "시간 기반 OTP 주소만 사용할 수 있어요."
-                    return
-                }
-                try AppleVault.shared.add(secret: uri.secret, issuer: uri.issuer, account: uri.account,
-                                          algorithm: uri.algorithm, digits: uri.digits, period: uri.period)
-            } else {
-                try OTPAccount.create(uri: uri, sortIndex: nextSortIndex(), in: modelContext)
+            guard uri.type == .totp else {
+                errorMessage = "시간 기반 OTP 주소만 사용할 수 있어요."
+                return
             }
+            try AccountVault.shared.add(secret:uri.secret, issuer:uri.issuer, account:uri.account,
+                                        algorithm:uri.algorithm, digits:uri.digits, period:uri.period)
             dismiss()
         } catch {
             errorMessage = String(localized: "Couldn't securely store the secret. \(error.localizedDescription)")

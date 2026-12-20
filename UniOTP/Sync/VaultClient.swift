@@ -43,7 +43,7 @@ nonisolated struct VaultClient: Sendable {
 
     private let key: SymmetricKey
     let token: String
-    private let appleSession: String?
+    private let accountSession: String?
     private let endpoint: URL
     private static let limit = 262144
     private static let maxRevision = 9_007_199_254_740_991
@@ -75,8 +75,8 @@ nonisolated struct VaultClient: Sendable {
         encode(SymmetricKey(size: .bits256))
     }
 
-    init(recoveryKey: String, appleSession: String? = nil) throws {
-        self.appleSession = appleSession
+    init(recoveryKey: String, accountSession: String? = nil) throws {
+        self.accountSession = accountSession
         guard let raw = Data(base64Encoded: recoveryKey), raw.count == 32,
               raw.base64EncodedString() == recoveryKey else { throw Failure.invalidKey }
         func derive(_ label: String) -> SymmetricKey {
@@ -103,7 +103,7 @@ nonisolated struct VaultClient: Sendable {
                       body: Data? = nil) async throws -> (HTTPURLResponse, Data) {
         var request = URLRequest(url: endpoint)
         request.httpMethod = method
-        request.setValue(appleSession, forHTTPHeaderField: "X-UniOTP-Session")
+        request.setValue(accountSession, forHTTPHeaderField: "X-UniOTP-Session")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
         if let body {
@@ -137,7 +137,7 @@ nonisolated struct VaultClient: Sendable {
     }
 
     func createLinked(_ document: VaultDocument) async throws -> Int {
-        guard appleSession != nil else { throw Failure.invalidKey }
+        guard accountSession != nil else { throw Failure.invalidKey }
         return try await write(document, method: "POST", revision: 1, headers: [:])
     }
 

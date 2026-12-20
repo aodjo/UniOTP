@@ -14,9 +14,8 @@ struct MenuBarCodesView: View {
     @Binding var isUnlocked: Bool
 
     @Environment(\.openWindow) private var openWindow
-    @Query(sort: \OTPAccount.sortIndex) private var storedAccounts: [OTPAccount]
-    private let updates = CloudAccountUpdates.shared
-    private var accounts: [OTPAccount] { updates.visible(storedAccounts) }
+    private let vault = AccountVault.shared
+    private var accounts: [OTPAccount] { vault.linked ? vault.rows : [] }
 
     @AppStorage(AppSettings.requiresAuthenticationKey)
     private var requiresAuthentication = true
@@ -35,6 +34,8 @@ struct MenuBarCodesView: View {
         VStack(alignment: .leading, spacing: 0) {
             if isLocked {
                 lockedState
+            } else if !vault.linked {
+                SignInShortcut()
             } else if accounts.isEmpty {
                 emptyState
             } else {
@@ -45,8 +46,8 @@ struct MenuBarCodesView: View {
             footer
         }
         .frame(width: 280)
-        .task(id: isLocked) {
-            if !isLocked { await updates.refreshWhileVisible() }
+        .task(id: !isLocked && vault.linked) {
+            if !isLocked && vault.linked { await vault.refreshWhileVisible() }
         }
     }
 

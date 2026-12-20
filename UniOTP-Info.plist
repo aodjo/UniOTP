@@ -10,9 +10,5 @@
 	<string>We need access to your camera to scan QR codes for adding new OTP accounts.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID is required to securely unlock and view your OTP codes.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
 </dict>
 </plist>

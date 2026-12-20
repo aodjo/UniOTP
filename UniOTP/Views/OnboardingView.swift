@@ -278,7 +278,7 @@ struct OnboardingView: View {
         case 2:
             "Tap + to scan a QR code, or choose manual entry to add a setup key."
         default:
-            "Require authentication, manage iCloud Keychain backup, and choose when copied codes are cleared."
+            "인증 잠금과 보관함 동기화를 관리하고 복사한 코드의 삭제 시간을 설정할 수 있습니다."
         }
     }
 
@@ -670,11 +670,8 @@ private struct OnboardingPhonePreview: View {
                     settingsValueRow("Clear After", value: "30 Seconds")
                 }
 
-                settingsSection("Data") {
-                    settingsToggleRow(
-                        "iCloud Keychain Backup",
-                        systemImage: "key.icloud"
-                    )
+                settingsSection("동기화") {
+                    settingsValueRow("UniOTP 보관함", value: "›")
                 }
 
                 settingsSection("About") {

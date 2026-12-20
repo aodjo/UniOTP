@@ -14,9 +14,6 @@ struct UniOTPApp: App {
     #if os(macOS)
     /// One window, addressable from the menu bar item.
     static let mainWindowID = "main"
-    @NSApplicationDelegateAdaptor(DesktopSyncDelegate.self) private var syncDelegate
-    #elseif os(iOS)
-    @UIApplicationDelegateAdaptor(MobileSyncDelegate.self) private var syncDelegate
     #endif
 
     @Environment(\.scenePhase) private var scenePhase
@@ -26,6 +23,7 @@ struct UniOTPApp: App {
     private var hasCompletedOnboarding = false
 
     @State private var isUnlocked = false
+    private let vault = AccountVault.shared
 
     #if os(macOS)
     @AppStorage(AppSettings.showsMenuBarExtraKey)
@@ -39,30 +37,10 @@ struct UniOTPApp: App {
             OTPAccount.self,
         ])
 
-        // Account metadata syncs across the user's devices via CloudKit; the
-        // secrets themselves ride iCloud Keychain (see KeychainStore).
-        let cloudConfiguration = ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: false,
-            cloudKitDatabase: .automatic
-        )
-
-        do {
-            return try ModelContainer(for: schema, configurations: [cloudConfiguration])
-        } catch {
-            // Fall back to a local-only store so the app still works when
-            // CloudKit is unavailable (e.g. no iCloud account signed in).
-            let localConfiguration = ModelConfiguration(
-                schema: schema,
-                isStoredInMemoryOnly: false,
-                cloudKitDatabase: .none
-            )
-            do {
-                return try ModelContainer(for: schema, configurations: [localConfiguration])
-            } catch {
-                fatalError("Could not create ModelContainer: \(error)")
-            }
-        }
+        // Reopen the same SwiftData store locally. Never erase it during migration.
+        let local = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false, cloudKitDatabase: .none)
+        do { return try ModelContainer(for: schema, configurations: [local]) }
+        catch { fatalError("Could not open UniOTP data: \(error)") }
     }()
 
     var body: some Scene {
@@ -79,8 +57,10 @@ struct UniOTPApp: App {
             VStack(spacing: 0) {
                 if isLockedOut {
                     LockScreenView(isUnlocked: $isUnlocked)
-                } else {
+                } else if vault.linked {
                     SettingsView()
+                } else {
+                    SignInShortcut()
                 }
             }
             .frame(width: 420)
@@ -110,13 +90,15 @@ struct UniOTPApp: App {
     @ViewBuilder
     private var rootView: some View {
         Group {
-            if !hasCompletedOnboarding {
+            if requiresAuthentication && !isUnlocked && (hasCompletedOnboarding || vault.active) {
+                LockScreenView(isUnlocked: $isUnlocked)
+            } else if !vault.linked {
+                NavigationStack { AccountVaultView(initialSetup:true) }
+            } else if !hasCompletedOnboarding {
                 onboarding
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
-            } else if isUnlocked || !requiresAuthentication {
-                mainContent
             } else {
-                LockScreenView(isUnlocked: $isUnlocked)
+                mainContent
             }
         }
         .onChange(of: scenePhase) { _, newPhase in
@@ -168,7 +150,7 @@ struct UniOTPApp: App {
                 showingAddSheet = true
             }
             .keyboardShortcut("n")
-            .disabled(!hasCompletedOnboarding || isLockedOut)
+            .disabled(!hasCompletedOnboarding || isLockedOut || !vault.linked)
         }
 
         CommandGroup(after: .newItem) {
@@ -187,6 +169,22 @@ struct UniOTPApp: App {
     }
     #endif
 }
+
+#if os(macOS)
+struct SignInShortcut: View {
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        VStack(spacing:14) {
+            Label("UniOTP",systemImage:"lock.shield").font(.headline)
+            Button("로그인 또는 회원가입") {
+                NSApp.activate(ignoringOtherApps:true)
+                openWindow(id:UniOTPApp.mainWindowID)
+            }
+            .buttonStyle(.borderedProminent)
+        }.frame(maxWidth:.infinity).padding(24)
+    }
+}
+#endif
 
 struct LockScreenView: View {
     @Binding var isUnlocked: Bool

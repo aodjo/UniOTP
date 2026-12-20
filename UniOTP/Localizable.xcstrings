@@ -712,12 +712,12 @@
         }
       }
     },
-    "Secret keys ride iCloud Keychain, behind Touch ID on this Mac." : {
+    "Sync encrypted codes across devices with your UniOTP account." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "비밀 키는 iCloud 키체인에 저장되고, 이 Mac에서는 Touch ID로 보호됩니다."
+            "value" : "UniOTP 계정으로 암호화된 인증 코드를 여러 기기에서 동기화하세요."
           }
         }
       }

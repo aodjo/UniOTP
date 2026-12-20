@@ -37,9 +37,9 @@ struct DesktopOnboardingView: View {
             detail: "Drop in a QR code image, or paste one you just captured."
         ),
         Highlight(
-            symbol: "lock.icloud",
+            symbol: "lock.shield",
             title: "Synced and locked",
-            detail: "Secret keys ride iCloud Keychain, behind Touch ID on this Mac."
+            detail: "Sync encrypted codes across devices with your UniOTP account."
         ),
     ]
 
