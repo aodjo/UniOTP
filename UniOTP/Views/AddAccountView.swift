@@ -164,7 +164,7 @@ struct AddAccountView: View {
                     }
                 }
             }
-            .navigationTitle("Add Account")
+            .navigationTitle("Add Verification Code")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #else

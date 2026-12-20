@@ -68,7 +68,7 @@ struct AccountListView: View {
                     Button {
                         showingAddSheet = true
                     } label: {
-                        Label("Add Account", systemImage: "plus")
+                        Label("Add Verification Code", systemImage: "plus")
                     }
                 }
             }
@@ -91,7 +91,7 @@ struct AccountListView: View {
     private var accountList: some View {
         accountRows
             .alert(
-                "Delete Account",
+                "Delete Verification Code",
                 isPresented: $showingDeleteAlert,
                 presenting: accountToDelete
             ) { account in
@@ -100,7 +100,7 @@ struct AccountListView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { account in
-                Text("Are you sure you want to delete the account for \(account.displayName)?")
+                Text("Delete the verification code for \(account.displayName)?")
             }
     }
 
@@ -156,14 +156,14 @@ struct AccountListView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("No Accounts", systemImage: "lock.shield")
+            Label("No Verification Codes Yet", systemImage: "lock.shield")
         } description: {
-            Text("Add your first account to start generating verification codes.")
+            Text("Scan a QR code or enter a secret key.")
         } actions: {
             Button {
                 showingAddSheet = true
             } label: {
-                Label("Add Account", systemImage: "plus")
+                Label("Add Verification Code", systemImage: "plus")
             }
             .buttonStyle(.borderedProminent)
         }

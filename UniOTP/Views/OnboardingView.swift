@@ -263,7 +263,7 @@ struct OnboardingView: View {
         case 1:
             "Main Screen"
         case 2:
-            "Add an Account"
+            "Add a Verification Code"
         default:
             "Settings"
         }
@@ -274,7 +274,7 @@ struct OnboardingView: View {
         case 0:
             "UniOTP is an authenticator app that creates and manages the one-time verification codes used for two-factor authentication."
         case 1:
-            "Tap a code to copy it. Press and hold an account to reorder it, or swipe to delete it."
+            "Tap a code to copy it. Touch and hold to reorder, or swipe to delete."
         case 2:
             "Tap + to scan a QR code, or choose manual entry to add a setup key."
         default:
@@ -624,10 +624,10 @@ private struct OnboardingPhonePreview: View {
                 .font(.system(size: 44))
                 .foregroundStyle(.secondary)
 
-            Text("No Accounts")
+            Text("No Verification Codes Yet")
                 .font(.title3.bold())
 
-            Text("Add your first account to start generating verification codes.")
+            Text("Scan a QR code or enter a secret key.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

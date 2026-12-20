@@ -11,7 +11,7 @@ import SwiftUI
 import SwiftData
 
 struct DesktopAccountListView: View {
-    /// Owned by the app so the File ▸ New Account command can open the sheet.
+    /// Owned by the app so the File ▸ New Verification Code command can open the sheet.
     @Binding var showingAddSheet: Bool
 
     @Environment(\.scenePhase) private var scenePhase
@@ -60,9 +60,9 @@ struct DesktopAccountListView: View {
                     Button {
                         showingAddSheet = true
                     } label: {
-                        Label("Add Account", systemImage: "plus")
+                        Label("Add Verification Code", systemImage: "plus")
                     }
-                    .help("Add Account")
+                    .help("Add Verification Code")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     SettingsLink {
@@ -124,7 +124,7 @@ struct DesktopAccountListView: View {
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: rows.map(\.persistentModelID))
         .alert(
-            "Delete Account",
+            "Delete Verification Code",
             isPresented: $showingDeleteAlert,
             presenting: accountToDelete
         ) { account in
@@ -133,20 +133,20 @@ struct DesktopAccountListView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { account in
-            Text("Are you sure you want to delete the account for \(account.displayName)?")
+            Text("Delete the verification code for \(account.displayName)?")
         }
     }
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("No Accounts", systemImage: "lock.shield")
+            Label("No Verification Codes Yet", systemImage: "lock.shield")
         } description: {
-            Text("Add your first account to start generating verification codes.")
+            Text("Open a QR code image or enter a secret key.")
         } actions: {
             Button {
                 showingAddSheet = true
             } label: {
-                Label("Add Account", systemImage: "plus")
+                Label("Add Verification Code", systemImage: "plus")
             }
             .buttonStyle(.glassProminent)
         }

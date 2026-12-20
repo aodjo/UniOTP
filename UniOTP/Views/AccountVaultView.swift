@@ -363,7 +363,7 @@ struct AccountVaultView: View {
         catch VaultClient.Failure.http(401) { message = "UniOTP 계정으로 다시 로그인해 주세요." }
         catch VaultClient.Failure.http(409) { message = "이전 권한을 확인하지 못했어요. 원래 보관함은 유지됩니다." }
         catch VaultClient.Failure.tooLarge { message = "보관함 용량을 초과했어요." }
-        catch VaultClient.Failure.invalidDocument { message = "읽을 수 없는 계정이 있어요. 키체인 동기화를 확인해 주세요." }
+        catch VaultClient.Failure.invalidDocument { message = "읽을 수 없는 인증 코드가 있어요. 키체인 동기화를 확인해 주세요." }
         catch VaultClient.Failure.invalidKey { message = "연결된 UniOTP 계정이나 복구 키를 확인해 주세요." }
         catch { message = "연결을 완료하지 못했어요. UniOTP 계정과 네트워크를 확인한 뒤 다시 시도해 주세요." }
     }

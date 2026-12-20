@@ -43,7 +43,7 @@ struct UniOTPApp: App {
     #if os(macOS)
     @AppStorage(AppSettings.showsMenuBarExtraKey)
     private var showsMenuBarExtra = true
-    /// Lives on the app so File ▸ New Account can open the sheet in the window.
+    /// Lives on the app so File ▸ New Verification Code can open the sheet in the window.
     @State private var showingAddSheet = false
     #endif
 
@@ -161,7 +161,7 @@ struct UniOTPApp: App {
     @CommandsBuilder
     private var desktopCommands: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Account") {
+            Button("New Verification Code") {
                 showingAddSheet = true
             }
             .keyboardShortcut("n")

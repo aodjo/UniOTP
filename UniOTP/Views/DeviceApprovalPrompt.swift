@@ -60,7 +60,7 @@ struct DeviceApprovalPrompt: ViewModifier {
                 }
                 Button("취소", role: .cancel) { Self.dismissedID = request.id }
             } message: { request in
-                Text("\(request.code)\n직접 연결하는 기기의 번호와 같을 때만 승인하세요. 승인한 기기는 모든 계정을 읽고 수정할 수 있어요.")
+                Text("\(request.code)\n직접 연결하는 기기의 번호와 같을 때만 승인하세요. 승인한 기기에서는 보관함의 모든 인증 코드를 보고 수정할 수 있어요.")
             }
             .alert("승인하지 못했어요", isPresented: $failed) {
                 Button("확인") {}
