@@ -18,7 +18,7 @@ before(async () => {
   db = await mf.getD1Database("DB")
   for (const file of (await readdir("migrations")).filter(name=>name.endsWith(".sql")).sort()) {
     const sql = await readFile("migrations/"+file, "utf8")
-    for (const statement of sql.split(/;\s*(?=--|CREATE|ALTER|$)/i).filter(s=>s.trim())) {
+    for (const statement of sql.split(/;\s*(?=--|CREATE|ALTER|DROP|$)/i).filter(s=>s.trim())) {
       await db.prepare(statement).run()
     }
   }
