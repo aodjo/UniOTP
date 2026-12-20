@@ -41,6 +41,9 @@ struct AccountVaultView: View {
     @State private var message: String?
     @State private var requesting: AccountLogin.Device?
     @State private var confirmDisconnect = false
+    #if os(iOS)
+    @State private var showDeletion = false
+    #endif
     @State private var pendingLink: PendingLink?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var manualRefresh = false
@@ -220,6 +223,11 @@ struct AccountVaultView: View {
             recoverySection
             #if os(iOS)
             Section { disconnectButton }
+            if let session = vault.deletionLogin {
+                Section {
+                    NavigationLink("회원 탈퇴") { AccountDeletionView(login: session) }
+                }
+            }
             #endif
         }
     }
@@ -315,6 +323,27 @@ struct AccountVaultView: View {
                 }
             } header: { contentHeading }
         }
+        #if os(iOS)
+        // A signed-in user who lost the recovery key can still close the account.
+        Section {
+            Button("회원 탈퇴", role: .destructive) {
+                requesting = nil
+                showDeletion = true
+            }
+        }
+        .sheet(isPresented: $showDeletion) {
+            NavigationStack {
+                AccountDeletionView(login: identity) {
+                    showDeletion = false
+                    login = nil
+                    usingKey = false
+                    recovery = ""
+                    message = "회원 탈퇴가 완료됐어요."
+                    authenticating = true
+                }
+            }
+        }
+        #endif
     }
 
     private func requestApproval(_ identity: AccountSession) async throws {

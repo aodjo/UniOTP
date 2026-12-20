@@ -34,6 +34,7 @@ final class AccountVault {
     private(set) var unreadable = false
     private(set) var refreshing = false
     private(set) var needsLogin = false
+    private var deleting = false
     private var retry = Date.distantPast
     var email: String? { local?.login.email }
     var legacy: Bool { local != nil && email == nil }
@@ -232,8 +233,31 @@ final class AccountVault {
         guard let local, active else { return }
         try await AccountLogin.approve(request, session:local.login.session, recovery:local.recovery)
     }
+    #if os(iOS)
+    var deletionLogin: AccountSession? { linked && !expired && !needsLogin ? local?.login : nil }
+
+    func deleteAccount(_ login: AccountSession, code: String) async throws {
+        guard !deleting, local == nil || (local?.login.session == login.session && !unsent) else {
+            throw VaultClient.Failure.conflict
+        }
+        deleting = true
+        defer { deleting = false }
+        let _: AccountLogin.Empty = try await AccountLogin.post("deleteaccount",
+            ["code": code, "confirm": "delete"], session: login.session)
+        // Only clear this account after the server has confirmed deletion.
+        guard local?.login.owner == login.owner else { return }
+        KeychainStore.delete(id: Self.deviceKey)
+        try? FileManager.default.removeItem(at: path)
+        local = nil
+        rows = []
+        needsLogin = false
+        failure = nil
+        retry = .distantPast
+    }
+    #endif
+
     func disconnect() throws {
-        guard let local, active, !local.dirty, !refreshing else { throw VaultClient.Failure.conflict }
+        guard let local, active, !local.dirty, !refreshing, !deleting else { throw VaultClient.Failure.conflict }
         try FileManager.default.removeItem(at: path)
         needsLogin = false
         self.local = nil
@@ -245,7 +269,7 @@ final class AccountVault {
     }
 
     private func edit(moved: Bool = false, mutate: (inout VaultDocument) throws -> Void) throws {
-        guard var next = local, linked else { throw VaultClient.Failure.invalidDocument }
+        guard var next = local, linked, !deleting else { throw VaultClient.Failure.invalidDocument }
         try mutate(&next.document)
         next.dirty = true
         next.reordered = next.reordered || moved
@@ -289,7 +313,7 @@ final class AccountVault {
     }
 
     func refresh() async {
-        guard let original = local, active, !needsLogin, !refreshing, Date() >= retry else { return }
+        guard let original = local, active, !needsLogin, !refreshing, !deleting, Date() >= retry else { return }
         guard !expired else { failure = "UniOTP 계정으로 다시 로그인해 주세요."; return }
         refreshing = true
         defer { refreshing = false }
