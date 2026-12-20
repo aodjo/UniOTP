@@ -80,11 +80,7 @@ el('auth').onsubmit=e=>{
     return
   }
   run(async()=>{
-    const email=address(),encode=text=>new TextEncoder().encode(text)
-    const material=await crypto.subtle.importKey('raw',encode(el('password').value),'PBKDF2',false,['deriveBits'])
-    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:encode('UniOTP/password/v1/'+email),
-      iterations:600000,hash:'SHA-256'},material,256)
-    const credential=Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('')
+    const email=address(),credential=await passwordCredential(email,el('password').value)
     finish(await api('password',{email,mode,code:el('code').value,credential}))
   })
 }

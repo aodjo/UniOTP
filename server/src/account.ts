@@ -34,7 +34,7 @@ async function sendMail(env:AccountEnv, flow:Flow, email:string, purpose:string)
 
 async function deliverCode(env:AccountEnv,email:string,code:string,subject:string) {
   const instructions=subject==='회원 탈퇴'
-    ? '탈퇴하면 계정과 서버의 보관함이 영구 삭제됩니다. 직접 탈퇴하려는 경우에만 UniOTP 앱의 회원 탈퇴 화면에 입력하세요.'
+    ? '탈퇴하면 계정과 서버의 보관함이 영구 삭제됩니다. 직접 탈퇴하려는 경우에만 UniOTP 회원 탈퇴 화면에 입력하세요.'
     : '로그인 창에만 입력하세요.'
   const result=await fetch('https://api.resend.com/emails',{
     method:'POST',redirect:'error',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
@@ -80,16 +80,59 @@ async function deletion(request:Request,env:AccountEnv,action:string,data:Record
   return json({})
 }
 
+async function checkedEmail(request:Request,env:AccountEnv,action:string,data:Record<string,string>) {
+  const email=typeof data.email==='string'?data.email.trim().toLowerCase():''
+  if (email.length>254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,63}$/.test(email)) reject(400)
+  const ip=request.headers.get('CF-Connecting-IP')??'local'
+  if (!(await env.AUTH_LIMIT.limit({key:action+':ip:'+ip})).success ||
+      !(await env.AUTH_LIMIT.limit({key:action+':email:'+await digest(email)})).success) reject(429)
+  return email
+}
+
+async function checkPassword(user:User|null,credential:string) {
+  if (!valid(credential)) reject(400)
+  const actual=await verifier(credential,user?.salt??secret())
+  if (!user || !crypto.subtle.timingSafeEqual(encoder.encode(actual),encoder.encode(user.verifier))) reject()
+  return user
+}
+
+// This flow never issues a login session or grants access to the vault.
+// A reset invalidates pending requests, including requests racing the password check.
+async function webDeletion(request:Request,env:AccountEnv,action:string,data:Record<string,string>) {
+  if (request.headers.get('Origin')!==origin) reject(403)
+  const db=env.DB, time=now()
+  if (action==='webdeletioncode') {
+    const email=await checkedEmail(request,env,'password',data)
+    const user=await checkPassword(await db.prepare('SELECT * FROM accounts WHERE email=?').bind(email).first<User>(),data.credential)
+    if (!env.RESEND_API_KEY) reject(503,'mail_unavailable')
+    const proof=secret(), code=pin(), id=await digest('webdelete:'+proof)
+    const sent=await db.prepare(`INSERT INTO auth_flows(id,platform,expires,email,purpose,code,mail_at,owner)
+      SELECT ?1,'Web',?2,email,'webdelete',?3,?4,id FROM accounts
+      WHERE id=?5 AND email=?6 AND verifier=?7
+        AND NOT EXISTS(SELECT 1 FROM auth_flows WHERE email=?6 AND mail_at>?8)`)
+      .bind(id,time+600,await digest(id+':email:'+code),time,user.id,email,user.verifier,time-60).run()
+    if (!sent.meta.changes) reject(429,'wait')
+    await deliverCode(env,email,code,'회원 탈퇴')
+    return json({proof})
+  }
+  if (!valid(data.proof) || typeof data.code!=='string' || !/^[0-9]{8}$/.test(data.code) || data.confirm!=='delete') reject(400)
+  const id=await digest('webdelete:'+data.proof), hash=await digest(id+':email:'+data.code)
+  const [,removed]=await db.batch([
+    db.prepare(`UPDATE auth_flows SET attempts=attempts+1 WHERE id=? AND purpose='webdelete'
+      AND expires>? AND attempts<6 AND code<>?`).bind(id,time,hash),
+    db.prepare(`DELETE FROM accounts WHERE id=(SELECT owner FROM auth_flows WHERE id=? AND purpose='webdelete'
+      AND email=accounts.email AND expires>? AND attempts<6 AND code=?)`).bind(id,time,hash)
+  ])
+  if (!removed.meta.changes) reject(410,'email_code')
+  return json({})
+}
+
 async function password(env:AccountEnv,flow:Flow,email:string,data:Record<string,string>) {
   if (!valid(data.credential)) reject(400)
   const db=env.DB
   const user=await db.prepare('SELECT * FROM accounts WHERE email=?').bind(email).first<User>()
+  if (data.mode==='login') return (await checkPassword(user,data.credential)).id
   const salt=secret()
-  if (data.mode==='login') {
-    const actual=await verifier(data.credential,user?.salt??salt)
-    if (!user || !crypto.subtle.timingSafeEqual(encoder.encode(actual),encoder.encode(user.verifier))) reject()
-    return user.id
-  }
   if (!['signup','reset'].includes(data.mode) || !/^[0-9]{8}$/.test(data.code)) reject(400)
   const consumed=await db.prepare(`UPDATE auth_flows SET code=NULL WHERE id=? AND email=? AND purpose=? AND code=?
     AND expires>? AND owner IS NULL AND attempts<=6`).bind(flow.id,email,data.mode,
@@ -159,6 +202,7 @@ export async function account(request:Request,env:AccountEnv,action:string) {
     return json({session,owner:flow.owner,email,existing,expires})
   }
   if (action==='deletioncode' || action==='deleteaccount') return deletion(request,env,action,data)
+  if (action==='webdeletioncode' || action==='webdeleteaccount') return webDeletion(request,env,action,data)
   if (deviceActions.includes(action)) return devices(request,env,action,data)
   if (action!=='password' && action!=='mail') reject(404,'not_found')
   // Browser requests must match the web origin. Native requests prove possession
@@ -168,11 +212,8 @@ export async function account(request:Request,env:AccountEnv,action:string) {
   const flowID=native ? await digest('app:'+data.proof) : data.id
   const flow=await db.prepare('SELECT id,platform,expires,owner FROM auth_flows WHERE id=? AND expires>? AND attempts<6').bind(flowID,now()).first<Flow>()
   if (!flow) reject(410,'expired')
-  const email=typeof data.email==='string'?data.email.trim().toLowerCase():''
-  if (flow.owner || email.length>254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,63}$/.test(email)) reject(400)
-  const ip=request.headers.get('CF-Connecting-IP')??'local'
-  if (!(await env.AUTH_LIMIT.limit({key:action+':ip:'+ip})).success ||
-      !(await env.AUTH_LIMIT.limit({key:action+':email:'+await digest(email)})).success) reject(429)
+  if (flow.owner) reject(400)
+  const email=await checkedEmail(request,env,action,data)
   if (action==='mail') {
     if (!['signup','reset'].includes(data.mode)) reject(400)
     return sendMail(env,flow,email,data.mode)

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniOTP 회원 탈퇴</title>
+<link rel="stylesheet" href="/account.css">
+<script defer src="/credential.js"></script>
+<script defer src="/delete-account.js"></script>
+</head>
+<body>
+<main>
+<header><svg aria-hidden="true" viewBox="0 0 48 48"><path d="M24 4 40 10V22Q40 36 24 44Q8 36 8 22V10Z"/><path d="M19 22V18a5 5 0 1 1 10 0v4M17 22h14v10H17Z"/></svg> UniOTP</header>
+<h1>회원 탈퇴</h1>
+<section id="entry">
+<p>탈퇴하면 UniOTP 계정과 서버의 암호화된 보관함, 로그인 세션, 인증 및 기기 승인 요청이 즉시 삭제되며 복구할 수 없습니다. 다른 서비스의 2단계 인증은 해제되지 않으니 먼저 대체 로그인 수단을 준비하세요.</p>
+<p>기기에 저장된 오프라인 사본은 남을 수 있습니다. 삭제하려면 각 기기에서 앱 데이터를 지워 주세요.</p>
+<form id="request" method="post">
+<label>가입 이메일<input id="email" type="email" autocomplete="username" maxlength="254" required></label>
+<label>비밀번호<input id="password" type="password" autocomplete="current-password" required></label>
+<button>이메일로 탈퇴 인증 번호 받기</button>
+</form>
+<form id="verify" method="post" hidden>
+<p id="sent"></p>
+<label>이메일 인증 번호<input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
+<button>계정과 보관함 영구 삭제</button>
+<button class="secondary" id="cancel" type="button">취소</button>
+</form>
+</section>
+<p id="message" role="status"></p>
+<a class="secondary" href="/privacy">개인정보 처리방침</a>
+<noscript>회원 탈퇴를 진행하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+</main>
+</body>
+</html>
