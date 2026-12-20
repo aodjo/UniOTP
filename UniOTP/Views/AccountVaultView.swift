@@ -149,7 +149,11 @@ struct AccountVaultView: View {
             } catch {
                 if !Task.isCancelled {
                     requesting = nil
-                    message = "승인 요청이 만료됐거나 연결할 수 없어요. 다시 요청해 주세요."
+                    if case VaultClient.Failure.http(404) = error {
+                        message = "승인 요청이 거절됐거나 만료됐어요. 다시 요청해 주세요."
+                    } else {
+                        message = "승인 요청을 확인할 수 없어요. 다시 요청해 주세요."
+                    }
                 }
             }
         }

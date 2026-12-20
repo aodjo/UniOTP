@@ -223,6 +223,11 @@ final class AccountVault {
         guard self.local?.login.session == local.login.session else { return nil }
         return reply.request
     }
+    func decline(_ request: AccountLogin.Approval) async throws {
+        guard let local, linked else { throw VaultClient.Failure.invalidKey }
+        let _: AccountLogin.Empty = try await AccountLogin.post("decline", ["id":request.id, "auth":local.client().token],
+                                                               session:local.login.session)
+    }
     func approve(_ request: AccountLogin.Approval) async throws {
         guard let local, active else { return }
         try await AccountLogin.approve(request, session:local.login.session, recovery:local.recovery)
