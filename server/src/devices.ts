@@ -35,13 +35,14 @@ export async function devices(request:Request, env:AccountEnv, action:string, da
   if (action === 'request') {
     if (!binary(data.publicKey,65) || atob(data.publicKey).charCodeAt(0)!==4) reject(400)
     const id = secret()
-    const exists = await env.DB.prepare('SELECT 1 FROM vaults WHERE owner_hash=?').bind(owner).first()
-    if (!exists) reject(404)
-    await env.DB.batch([
+    const [,created] = await env.DB.batch([
       env.DB.prepare('DELETE FROM device_requests WHERE requester=?').bind(hash),
-      env.DB.prepare('INSERT INTO device_requests(id,owner,requester,public_key,expires) VALUES (?,?,?,?,?)')
-        .bind(id,owner,hash,data.publicKey,now()+300)
+      env.DB.prepare(`INSERT INTO device_requests(id,owner,requester,public_key,expires)
+        SELECT ?1,?2,?3,?4,?5 WHERE EXISTS(SELECT 1 FROM vaults WHERE owner_hash=?2)
+        AND EXISTS(SELECT 1 FROM apple_sessions WHERE digest=?3 AND owner=?2 AND expires>?6)`)
+        .bind(id,owner,hash,data.publicKey,now()+300,now())
     ])
+    if (!created.meta.changes) reject(404)
     return json({id})
   }
   if (action === 'receive') {

@@ -1,4 +1,4 @@
-import { digest, hex, json, now, reject, secret, valid, type AccountEnv } from './common'
+import { digest, hex, json, now, reject, secret, sessionFor, valid, type AccountEnv } from './common'
 import { devices } from './devices'
 export { digest, sessionFor, type AccountEnv } from './common'
 
@@ -29,13 +29,54 @@ async function sendMail(env:AccountEnv, flow:Flow, email:string, purpose:string)
     AND NOT EXISTS(SELECT 1 FROM auth_flows WHERE email=? AND mail_at>?)`)
     .bind(email,purpose,await digest(flow.id+':email:'+code),now(),flow.id,now()-60,email,now()-60).run()
   if (!sent.meta.changes) reject(429,'wait')
-  const subject=purpose==='reset'?'비밀번호 재설정':'회원가입'
+  return deliverCode(env,email,code,purpose==='reset'?'비밀번호 재설정':'회원가입')
+}
+
+async function deliverCode(env:AccountEnv,email:string,code:string,subject:string) {
+  const instructions=subject==='회원 탈퇴'
+    ? '탈퇴하면 계정과 서버의 보관함이 영구 삭제됩니다. 직접 탈퇴하려는 경우에만 UniOTP 앱의 회원 탈퇴 화면에 입력하세요.'
+    : '로그인 창에만 입력하세요.'
   const result=await fetch('https://api.resend.com/emails',{
     method:'POST',redirect:'error',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({from:'UniOTP <'+env.MAIL_FROM+'>',to:[email],subject:'[UniOTP] '+subject+' 인증 번호',
-      text:subject+' 인증 번호는 '+code+'입니다. 로그인 창에만 입력하세요. 본인이 요청하지 않았다면 이 메일을 무시하세요.'})
+      text:subject+' 인증 번호는 '+code+'입니다. '+instructions+' 본인이 요청하지 않았다면 이 메일을 무시하세요.'})
   })
   if (!result.ok) reject(503,'mail_unavailable')
+  return json({})
+}
+
+// A deletion code is valid only for the session that requested it. Never
+// accept a client-supplied destination or an ordinary signup/reset code.
+async function deletion(request:Request,env:AccountEnv,action:string,data:Record<string,string>) {
+  if (request.headers.has('Origin')) reject(403)
+  const {owner,hash}=await sessionFor(request,env)
+  const db=env.DB, time=now(), id=await digest('delete:'+hash)
+  if (!(await env.AUTH_LIMIT.limit({key:action+':owner:'+owner})).success) reject(429)
+  if (action==='deletioncode') {
+    if (!env.RESEND_API_KEY) reject(503,'mail_unavailable')
+    const email=await db.prepare('SELECT email FROM accounts WHERE id=?').bind(owner).first<string>('email')
+    if (!email) reject()
+    const code=pin()
+    const sent=await db.prepare(`INSERT INTO auth_flows(id,platform,expires,email,purpose,code,mail_at,owner)
+      SELECT ?1,platform,?2,?3,'delete',?4,?5,?6 FROM apple_sessions
+      WHERE digest=?7 AND owner=?6 AND expires>?5 AND platform IS NOT NULL
+        AND NOT EXISTS(SELECT 1 FROM auth_flows WHERE email=?3 AND mail_at>?8)
+      ON CONFLICT(id) DO UPDATE SET expires=excluded.expires,code=excluded.code,mail_at=excluded.mail_at,attempts=0`)
+      .bind(id,time+600,email,await digest(id+':email:'+code),time,owner,hash,time-60).run()
+    if (!sent.meta.changes) reject(429,'wait')
+    return deliverCode(env,email,code,'회원 탈퇴')
+  }
+  if (typeof data.code!=='string' || !/^[0-9]{8}$/.test(data.code) || data.confirm!=='delete') reject(400)
+  const proof=await digest(id+':email:'+data.code)
+  const [,removed]=await db.batch([
+    db.prepare(`UPDATE auth_flows SET attempts=attempts+1 WHERE id=? AND owner=? AND purpose='delete'
+      AND expires>? AND attempts<6 AND code<>?`).bind(id,owner,time,proof),
+    db.prepare(`DELETE FROM accounts WHERE id=?1
+      AND EXISTS(SELECT 1 FROM apple_sessions WHERE digest=?2 AND owner=?1 AND expires>?3)
+      AND EXISTS(SELECT 1 FROM auth_flows WHERE id=?4 AND owner=?1 AND email=accounts.email
+        AND purpose='delete' AND expires>?3 AND attempts<6 AND code=?5)`).bind(owner,hash,time,id,proof)
+  ])
+  if (!removed.meta.changes) reject(410,'email_code')
   return json({})
 }
 
@@ -73,7 +114,8 @@ async function password(env:AccountEnv,flow:Flow,email:string,data:Record<string
 async function complete(env:AccountEnv,flow:Flow,owner:string) {
   const confirmation=pin()
   const updated=await env.DB.prepare(`UPDATE auth_flows SET owner=?,pin=?,attempts=0,code=NULL
-    WHERE id=? AND expires>? AND owner IS NULL AND attempts<=6`)
+    WHERE id=? AND expires>? AND owner IS NULL AND attempts<=6
+      AND EXISTS(SELECT 1 FROM accounts WHERE id=?1)`)
     .bind(owner,await digest(flow.id+':pin:'+confirmation),flow.id,now()).run()
   if (!updated.meta.changes) reject()
   return json({pin:confirmation,platform:flow.platform})
@@ -110,11 +152,13 @@ export async function account(request:Request,env:AccountEnv,action:string) {
     const email=await db.prepare('SELECT email FROM accounts WHERE id=?').bind(flow.owner).first<string>('email')
     if (!email) reject()
     const session=secret(), expires=now()+30*86400
-    await db.prepare('INSERT INTO apple_sessions(digest,owner,expires,platform,created) VALUES(?,?,?,?,?)')
+    const issued=await db.prepare('INSERT INTO apple_sessions(digest,owner,expires,platform,created) SELECT ?1,?2,?3,?4,?5 WHERE EXISTS(SELECT 1 FROM accounts WHERE id=?2)')
       .bind(await digest('session:'+session),flow.owner,expires,flow.platform,now()).run()
+    if (!issued.meta.changes) reject()
     const existing=!!await db.prepare('SELECT 1 FROM vaults WHERE owner_hash=?').bind(flow.owner).first()
     return json({session,owner:flow.owner,email,existing,expires})
   }
+  if (action==='deletioncode' || action==='deleteaccount') return deletion(request,env,action,data)
   if (deviceActions.includes(action)) return devices(request,env,action,data)
   if (action!=='password' && action!=='mail') reject(404,'not_found')
   // Browser requests must match the web origin. Native requests prove possession

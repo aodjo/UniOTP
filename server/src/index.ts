@@ -75,17 +75,18 @@ async function handle(request: Request, env: Env) {
     fail(429, "rate_limited", { "Retry-After": "60" })
   }
   if (action) return account(request,env,action)
-  const owner = request.headers.has('X-UniOTP-Session') ? (await sessionFor(request,env)).owner : null
+  const session = request.headers.has('X-UniOTP-Session') ? await sessionFor(request,env) : null
+  const owner = session?.owner ?? null
   const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("Authorization") ?? "")
   if (!token) fail(401, "bearer_required", { "WWW-Authenticate": "Bearer" })
   const id = await digest("auth:"+token[1])
 
   if (method === "POST") {
-    if (owner) {
+    if (session) {
       const data = await readSnapshot(request)
       const result = await env.DB.prepare(
-        'INSERT OR IGNORE INTO vaults(key_hash,revision,ciphertext,owner_hash) VALUES (?,1,?,?)'
-      ).bind(id,data,owner).run()
+        'INSERT OR IGNORE INTO vaults(key_hash,revision,ciphertext,owner_hash) SELECT ?1,1,?2,?3 WHERE EXISTS(SELECT 1 FROM apple_sessions WHERE owner=?3 AND digest=?4 AND expires>?5)'
+      ).bind(id,data,session.owner,session.hash,Math.floor(Date.now()/1000)).run()
       if (!result.meta.changes) fail(409,"already_registered")
       return snapshot(201,1)
     }
