@@ -90,13 +90,13 @@ struct UniOTPApp: App {
     @ViewBuilder
     private var rootView: some View {
         Group {
-            if requiresAuthentication && !isUnlocked && (hasCompletedOnboarding || vault.active) {
+            if !hasCompletedOnboarding {
+                onboarding
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            } else if isLockedOut {
                 LockScreenView(isUnlocked: $isUnlocked)
             } else if !vault.linked {
                 NavigationStack { AccountVaultView(initialSetup:true) }
-            } else if !hasCompletedOnboarding {
-                onboarding
-                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
             } else {
                 mainContent
             }
@@ -162,12 +162,11 @@ struct UniOTPApp: App {
             .disabled(!requiresAuthentication || isLockedOut)
         }
     }
+    #endif
 
-    /// True while the lock screen is covering the window.
     private var isLockedOut: Bool {
         requiresAuthentication && !isUnlocked
     }
-    #endif
 }
 
 #if os(macOS)
