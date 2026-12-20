@@ -357,6 +357,7 @@ struct AccountVaultView: View {
 }
 
 private struct AccountDevicesView: View {
+    @Environment(\.dismiss) private var dismiss
     @State private var list: AccountLogin.DeviceList?
     @State private var loadFailed = false
     @State private var selected: AccountLogin.Client?
@@ -382,10 +383,19 @@ private struct AccountDevicesView: View {
                         }
                     }
                 } else { ProgressView() }
+            } header: {
+                #if os(macOS)
+                VaultBackHeading(title:"로그인 기기 관리", backLabel:"UniOTP 보관함으로 돌아가기", dismiss:dismiss)
+                #endif
             }
         }
         .formStyle(.grouped)
+        #if os(macOS)
+        .navigationTitle("Settings")
+        .navigationBarBackButtonHidden(true)
+        #else
         .navigationTitle("로그인 기기 관리")
+        #endif
         .task { await reload() }
         .alert("이 기기를 로그아웃할까요?", isPresented: Binding(
             get: { selected != nil }, set: { if !$0 { selected = nil } }
