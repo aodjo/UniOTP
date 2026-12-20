@@ -32,10 +32,10 @@ struct MenuBarCodesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if isLocked {
-                lockedState
-            } else if !vault.linked {
+            if !vault.linked {
                 SignInShortcut()
+            } else if isLocked {
+                lockedState
             } else if accounts.isEmpty {
                 emptyState
             } else {

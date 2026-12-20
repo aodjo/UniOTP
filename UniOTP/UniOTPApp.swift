@@ -70,12 +70,12 @@ struct UniOTPApp: App {
 
         Settings {
             VStack(spacing: 0) {
-                if isLockedOut {
-                    LockScreenView(isUnlocked: $isUnlocked)
-                } else if vault.linked {
-                    SettingsView()
-                } else {
+                if !vault.linked {
                     SignInShortcut()
+                } else if isLockedOut {
+                    LockScreenView(isUnlocked: $isUnlocked)
+                } else {
+                    SettingsView()
                 }
             }
             .frame(width: 420)
@@ -84,6 +84,10 @@ struct UniOTPApp: App {
         }
         .windowResizability(.contentSize)
         .defaultSize(width: 420, height: 580)
+        .onChange(of: vault.linked) { _, linked in
+            // Settings can sign out even when the main window is closed.
+            if !linked { isUnlocked = false }
+        }
 
         MenuBarExtra(
             "UniOTP",
@@ -108,13 +112,18 @@ struct UniOTPApp: App {
             if !hasCompletedOnboarding {
                 onboarding
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            } else if !vault.linked {
+                NavigationStack {
+                    AccountVaultView(setupUnlock: requiresAuthentication ? $isUnlocked : .constant(true))
+                }
             } else if isLockedOut {
                 LockScreenView(isUnlocked: $isUnlocked)
-            } else if !vault.linked {
-                NavigationStack { AccountVaultView(initialSetup:true) }
             } else {
                 mainContent
             }
+        }
+        .onChange(of: vault.linked) { _, linked in
+            if !linked { isUnlocked = false }
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background && requiresAuthentication {
@@ -174,7 +183,7 @@ struct UniOTPApp: App {
                 isUnlocked = false
             }
             .keyboardShortcut("l")
-            .disabled(!requiresAuthentication || isLockedOut)
+            .disabled(!vault.linked || !requiresAuthentication || isLockedOut)
         }
     }
     #endif

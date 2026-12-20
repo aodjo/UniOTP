@@ -26,7 +26,8 @@ private struct VaultBackHeading: View {
 #endif
 
 struct AccountVaultView: View {
-    var initialSetup = false
+    var setupUnlock: Binding<Bool>? = nil
+    private var initialSetup: Bool { setupUnlock != nil }
     @State private var authenticating = false
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \OTPAccount.sortIndex) private var accounts: [OTPAccount]
@@ -40,10 +41,14 @@ struct AccountVaultView: View {
     @State private var message: String?
     @State private var requesting: AccountLogin.Device?
     @State private var confirmDisconnect = false
-    @State private var transferLogin: AccountSession?
-    @State private var originals: [OTPAccount] = []
+    @State private var pendingLink: PendingLink?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var manualRefresh = false
+
+    private struct PendingLink {
+        let identity: AccountSession
+        let recoveryKey: String?
+    }
 
     @ViewBuilder private var vaultHeading: some View {
         #if os(macOS)
@@ -62,6 +67,37 @@ struct AccountVaultView: View {
     }
 
     var body: some View {
+        // Keep the login alive while the form switches to the local lock screen.
+        VStack(spacing: 0) {
+            // Protect old device data only when revealing its key or starting a transfer.
+            if let setupUnlock, !setupUnlock.wrappedValue,
+               pendingLink != nil || (vault.legacy && reveal) {
+                LockScreenView(isUnlocked: setupUnlock)
+            } else {
+                vaultForm
+            }
+        }
+        .onChange(of: setupUnlock?.wrappedValue) { _, unlocked in
+            guard unlocked == true, let pendingLink else { return }
+            self.pendingLink = nil
+            run { try await accept(pendingLink.identity, recoveryKey: pendingLink.recoveryKey) }
+        }
+        .onDisappear {
+            reveal = false
+            recovery = ""
+            let abandoned = pendingLink?.identity ?? login
+            pendingLink = nil
+            requesting = nil
+            if let login = abandoned, !vault.active, !vault.pending, !busy {
+                self.login = nil
+                Task {
+                    let _: AccountLogin.Empty? = try? await AccountLogin.post("logout", [:], session:login.session)
+                }
+            }
+        }
+    }
+
+    private var vaultForm: some View {
         Form {
             if showsNotice && !authenticating {
                 Section {
@@ -77,7 +113,7 @@ struct AccountVaultView: View {
                 }
                 if vault.legacy { recoverySection }
             } else if !vault.unreadable {
-                if vault.active && !vault.legacy { connected }
+                if !initialSetup && vault.linked { connected }
                 else if let login, login.existing { join(login) }
                 if !busy && login == nil && (vault.legacy || (!vault.active && started) || vault.expired || vault.needsLogin) {
                     Button("다시 로그인") { authenticating = true }
@@ -97,17 +133,6 @@ struct AccountVaultView: View {
             started = true
             authenticating = true
         }
-        .onDisappear {
-            reveal = false
-            recovery = ""
-            requesting = nil
-            if let login, !vault.active, !vault.pending, !busy {
-                self.login = nil
-                Task {
-                    let _: AccountLogin.Empty? = try? await AccountLogin.post("logout", [:], session:login.session)
-                }
-            }
-        }
         .task(id: requesting?.id) {
             guard let request = requesting, let login else { return }
             do {
@@ -116,12 +141,8 @@ struct AccountVaultView: View {
                     if let key = try await request.receive(session:login.session) {
                         try Task.checkCancellation()
                         guard requesting?.id == request.id else { return }
-                        busy = true
-                        defer { busy = false }
-                        try await vault.join(login, recovery:key, originals:originals)
-                        self.login = nil
+                        await perform { try await accept(login, recoveryKey: key) }
                         requesting = nil
-                        message = "기기 연결을 완료했어요."
                         return
                     }
                 }
@@ -130,30 +151,6 @@ struct AccountVaultView: View {
                     requesting = nil
                     message = "승인 요청이 만료됐거나 연결할 수 없어요. 다시 요청해 주세요."
                 }
-            }
-        }
-        .alert("이 계정에 보관함을 연결할까요?", isPresented: Binding(
-            get: { transferLogin != nil }, set: { if !$0 { transferLogin = nil } }
-        ), presenting: transferLogin) { identity in
-            Button("연결") {
-                run {
-                    if vault.legacy {
-                        try await vault.transfer(to:identity)
-                        message = "기존 계정과 순서를 유지하고 연결했어요."
-                    } else {
-                        try await connect(identity, originals:accounts)
-                    }
-                }
-            }
-            Button("취소",role:.cancel) {
-                authenticating = true
-                Task { let _: AccountLogin.Empty? = try? await AccountLogin.post("logout", [:], session:identity.session) }
-            }
-        } message: { identity in
-            if vault.legacy {
-                Text("\(identity.email ?? "") 계정에 연결해요. 기존 OTP와 순서는 그대로 유지돼요.")
-            } else {
-                Text("이 기기에 저장된 기존 OTP를 암호화해 \(identity.email ?? "") 계정에 연결해요. 원본은 그대로 남아요.")
             }
         }
         .alert("이 기기에서 로그아웃할까요?", isPresented:$confirmDisconnect) {
@@ -292,7 +289,6 @@ struct AccountVaultView: View {
                     requesting = nil
                     if initialSetup {
                         login = nil
-                        originals = []
                         message = nil
                         authenticating = true
                         Task { let _: AccountLogin.Empty? = try? await AccountLogin.post("logout", [:], session:identity.session) }
@@ -304,9 +300,8 @@ struct AccountVaultView: View {
                 SecureField("복구 키", text:$recovery)
                 Button("연결") {
                     run {
-                        try await vault.join(identity, recovery:recovery.trimmingCharacters(in:.whitespacesAndNewlines), originals:originals)
+                        try await accept(identity, recoveryKey: recovery.trimmingCharacters(in: .whitespacesAndNewlines))
                         recovery = ""
-                        login = nil
                     }
                 }.disabled(recovery.isEmpty)
                 Button("기기 승인으로 연결") {
@@ -324,28 +319,29 @@ struct AccountVaultView: View {
         requesting = device
     }
 
-    private func accept(_ identity: AccountSession) async throws {
-        if vault.active && vault.legacy {
-            transferLogin = identity
-            return
-        }
-        if try await vault.resume(identity) { return }
-        // Only pre-account installations can have local-only rows. Confirm the
-        // destination once, and never attach these rows to a later account.
-        if !vault.linkedBefore && !accounts.isEmpty {
-            transferLogin = identity
-            return
-        }
-        try await connect(identity, originals:[])
-    }
-
-    private func connect(_ identity: AccountSession, originals: [OTPAccount]) async throws {
-        if identity.existing {
-            self.originals = originals
+    private func accept(_ identity: AccountSession, recoveryKey: String? = nil) async throws {
+        // Request approval immediately. Do not read local secrets while waiting.
+        if identity.existing && recoveryKey == nil && !vault.active && !vault.pending {
             login = identity
             try await requestApproval(identity)
-        } else {
-            try await vault.create(identity, accounts:originals)
+            return
+        }
+
+        // Never import the old device list into a later account after sign-out.
+        let originals = vault.linkedBefore ? [] : accounts
+        if setupUnlock?.wrappedValue == false && (vault.legacy || !originals.isEmpty) {
+            pendingLink = PendingLink(identity: identity, recoveryKey: recoveryKey)
+            return
+        }
+
+        if let recoveryKey {
+            try await vault.join(identity, recovery: recoveryKey, originals: originals)
+            login = nil
+            message = "기기 연결을 완료했어요."
+        } else if vault.active && vault.legacy {
+            try await vault.transfer(to: identity)
+        } else if try await vault.resume(identity) == false {
+            try await vault.create(identity, accounts: originals)
         }
     }
 
