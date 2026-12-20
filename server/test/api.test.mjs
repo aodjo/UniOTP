@@ -1,6 +1,6 @@
 import { test, before, after } from "node:test"
 import assert from "node:assert/strict"
-import { readFile } from "node:fs/promises"
+import { readFile, readdir } from "node:fs/promises"
 import { createHash, randomBytes } from "node:crypto"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 import { build } from "esbuild"
@@ -16,8 +16,12 @@ before(async () => {
     d1Databases: ["DB"], ratelimits: Object.fromEntries(config.ratelimits.map(({name, ...limit}) => [name, limit])),
   }))
   db = await mf.getD1Database("DB")
-  const sql = await readFile("migrations/0001_vaults.sql", "utf8")
-  for (const statement of sql.split(";").filter(s => s.trim())) await db.prepare(statement).run()
+  for (const file of (await readdir("migrations")).filter(name=>name.endsWith(".sql")).sort()) {
+    const sql = await readFile("migrations/"+file, "utf8")
+    for (const statement of sql.split(/;\s*(?=--|CREATE|ALTER|$)/i).filter(s=>s.trim())) {
+      await db.prepare(statement).run()
+    }
+  }
 })
 after(async () => mf?.dispose())
 
