@@ -13,9 +13,12 @@ import AppKit
 
 struct AccountSignInView<Heading: View>: View {
     let heading: Heading
-    let complete: (AccountSession) -> Void
-    @State private var mode = AccountAuth.Mode.login
-    @State private var email = ""
+    let resetEmail: String?
+    let complete: (AccountSession) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var mode: AccountAuth.Mode
+    @State private var email: String
+    @State private var changeResult: String?
     @State private var password = ""
     @State private var confirmation = ""
     @State private var checkedConfirmation = false
@@ -35,8 +38,28 @@ struct AccountSignInView<Heading: View>: View {
     private var verifying: Bool { mode != .login }
     private var passwordsMatch: Bool { password.utf8.elementsEqual(confirmation.utf8) }
     private var sent: Bool { !proof.isEmpty && destination == address }
+    private var actionLabel: String { resetEmail == nil ? mode.label : "비밀번호 변경" }
+
+    init(heading: Heading, resetEmail: String? = nil, complete: @escaping (AccountSession) async throws -> Void) {
+        self.heading = heading
+        self.resetEmail = resetEmail
+        self.complete = complete
+        _mode = State(initialValue: resetEmail == nil ? .login : .reset)
+        _email = State(initialValue: resetEmail ?? "")
+    }
 
     var body: some View {
+        if let changeResult {
+            Section {
+                Text(changeResult)
+                Button("닫기") { dismiss() }
+            }
+        } else {
+            credentials
+        }
+    }
+
+    private var credentials: some View {
         Section {
             TextField("이메일", text:$email)
                 .textContentType(.emailAddress)
@@ -46,6 +69,7 @@ struct AccountSignInView<Heading: View>: View {
                 .textInputAutocapitalization(.never)
                 #endif
                 .focused($focus, equals:.email)
+                .disabled(resetEmail != nil)
                 .onSubmit { if verifying && !sent { sendMail() } else { focusPassword() } }
             if verifying {
                 HStack {
@@ -96,7 +120,7 @@ struct AccountSignInView<Heading: View>: View {
             if operation != nil {
                 ProgressView().frame(maxWidth:.infinity)
             } else {
-                Button(action:submit) { Text(mode.label).frame(maxWidth:.infinity) }
+                Button(action:submit) { Text(actionLabel).frame(maxWidth:.infinity) }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }
@@ -104,10 +128,10 @@ struct AccountSignInView<Heading: View>: View {
             #if os(macOS)
             VStack(alignment:.leading,spacing:18) {
                 heading
-                Text(mode.label)
+                Text(actionLabel)
             }
             #else
-            Text(mode.label)
+            Text(actionLabel)
             #endif
         } footer: {
             VStack(alignment:.leading, spacing:10) {
@@ -118,11 +142,16 @@ struct AccountSignInView<Heading: View>: View {
                 if !notice.isEmpty {
                     Text(notice).font(.callout).foregroundStyle(failed ? Color.orange : Color.secondary)
                 }
-                if mode == .reset {
+                if resetEmail != nil {
+                    Text("비밀번호를 변경하면 다른 기기에서 다시 로그인해야 해요. 기존 OTP는 유지돼요.")
+                } else if mode == .reset {
                     Text("모든 기기에서 로그아웃되지만 기존 OTP는 유지돼요. 보관함을 열려면 연결된 기기나 복구 키가 필요할 수 있어요.")
                 }
                 HStack {
-                    if verifying {
+                    if resetEmail != nil {
+                        Button("취소", role: .cancel) { dismiss() }
+                            .keyboardShortcut(.cancelAction)
+                    } else if verifying {
                         Button("로그인으로 돌아가기") { change(.login) }
                     } else {
                         Button("회원가입") { change(.signup) }
@@ -138,7 +167,7 @@ struct AccountSignInView<Heading: View>: View {
         }
         .disabled(operation != nil)
         .onAppear {
-            guard let pending = PendingMail.current, pending.until > Date(), proof.isEmpty else { return }
+            guard resetEmail == nil, let pending = PendingMail.current, pending.until > Date(), proof.isEmpty else { return }
             mode = pending.mode
             destination = pending.email
             email = pending.email
@@ -199,7 +228,9 @@ struct AccountSignInView<Heading: View>: View {
             let flow = try await AccountAuth.begin()
             try Task.checkCancellation()
             let _: AccountLogin.Empty = try await AccountAuth.post("mail", ["proof":flow,"email":target,"mode":mode.rawValue])
-            PendingMail.current = PendingMail(mode:mode,email:target,proof:flow,until:Date().addingTimeInterval(600))
+            if resetEmail == nil {
+                PendingMail.current = PendingMail(mode:mode,email:target,proof:flow,until:Date().addingTimeInterval(600))
+            }
             proof = flow
             destination = target
             code = ""
@@ -238,12 +269,19 @@ struct AccountSignInView<Heading: View>: View {
             confirmation = ""
             code = ""
             try Task.checkCancellation()
-            let login: AccountSession = try await AccountAuth.post("redeem", ["proof":flow,"pin":grant.pin])
-            if Task.isCancelled {
-                let _: AccountLogin.Empty? = try? await AccountLogin.post("logout", [:], session:login.session)
-                return
+            do {
+                let login: AccountSession = try await AccountAuth.post("redeem", ["proof":flow,"pin":grant.pin])
+                if Task.isCancelled {
+                    let _: AccountLogin.Empty? = try? await AccountLogin.post("logout", [:], session:login.session)
+                    return
+                }
+                try await complete(login)
+                if resetEmail != nil { changeResult = "비밀번호를 변경했어요." }
+            } catch {
+                // The password was already changed before redeeming the new session.
+                guard resetEmail != nil else { throw error }
+                changeResult = "비밀번호를 변경했어요. 새 비밀번호로 다시 로그인해 주세요."
             }
-            complete(login)
         }
     }
 }
