@@ -31,7 +31,7 @@ Windows는 현재 사용자 범위의 [DPAPI](https://learn.microsoft.com/en-us/
 
 ### 새 기기 연결
 
-- 처음 앱을 열면 로그인하거나 회원가입한다. 보관함을 연결하기 전에는 인증 코드 목록과 계정 추가 화면을 사용할 수 없다. 가입과 비밀번호 재설정에만 이메일 인증 번호가 필요하다. 이메일과 비밀번호를 앱 안에서 입력한다.
+- 처음 앱을 열면 로그인하거나 회원가입한다. 보관함을 연결하기 전에는 인증 코드 목록과 계정 추가 화면을 사용할 수 없다. 가입과 비밀번호 재설정, 회원 탈퇴에는 이메일 인증 번호가 필요하다. 일반 로그인에는 앱 안에서 이메일과 비밀번호를 입력한다.
 - 기존 보관함이 있으면 승인 요청이 전송된다. 연결된 기기를 열고 양쪽에 표시된 12자리 영숫자가 일치할 때만 승인한다. 요청은 5분간 유효하다. 연결된 기기가 없으면 로그인 후 복구 키를 사용한다. Android와 Windows의 기존 로컬 계정은 병합에 동의한 뒤 추가한다.
 - 새 계정은 첫 로그인 시 자동으로 보관함을 만든다. 로그아웃하면 로그인 화면으로 돌아간다. 복구 키는 별도로 보관한다. 비밀번호를 재설정하면 기존 로그인 세션이 종료되며 보관함과 OTP는 유지된다. 서버는 보관함 복구 키를 재발급할 수 없다.
 - **로그인 기기 관리**에서 다른 세션을 종료할 수 있다. 해당 기기에 이미 저장된 OTP는 지워지지 않는다. 로그인 세션은 30일 후 만료된다.
@@ -64,3 +64,15 @@ cd android
 ```
 
 생성된 파일은 `windows/bin/portable-*/UniOTP.exe`와 `android/app/build/outputs/apk/preview/app-preview.apk`에 있다. 정식 Android 배포에는 별도의 릴리스 서명 설정이 필요하다.
+
+### Google Play용 Android App Bundle
+
+공통 번들을 만든 뒤 `clients/android`에서 다음 명령을 실행한다.
+
+```sh
+./gradlew :app:bundlePlay :app:lintPlay
+```
+
+`app/build/outputs/bundle/play/app-play.aab`는 서명 전 파일이다. 업로드 키로 `jarsigner` 서명을 하고 `jarsigner -verify`와 `bundletool validate`로 확인한다. 키와 비밀번호는 저장소에 넣지 않는다. GitHub APK와 상호 업데이트하려면 Play에서 배포하는 APK의 앱 서명 인증서와 GitHub APK의 인증서가 일치해야 한다.
+
+Play 빌드의 업데이트 확인 버튼은 Google Play를 연다. 직접 배포하는 APK는 GitHub Releases에서 업데이트를 확인한다.
