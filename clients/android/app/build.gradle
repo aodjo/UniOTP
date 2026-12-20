@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application' version '9.2.1'
+}
+
+android {
+    namespace 'dev.junx.uniotp'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'dev.junx.uniotp'
+        minSdk 28
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes {
+        preview {
+            initWith release
+            debuggable false
+            signingConfig signingConfigs.debug
+        }
+    }
+    sourceSets {
+        main.assets.srcDir '../../dist/web'
+        main.res.srcDir '../../dist/res'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

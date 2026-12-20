@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>UniOTP</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="main.js"></script>
+</head>
+<body>
+  <main id="app" hidden>
+    <header>
+      <div class="title"><img src="icon.png" alt=""><h1>UniOTP</h1></div>
+      <button id="lock" hidden aria-label="잠그기" title="잠그기"><i data-lucide="lock-keyhole"></i></button>
+      <button id="settings" aria-label="설정" title="설정"><i data-lucide="settings"></i></button>
+      <button id="add" class="primary square" aria-label="계정 추가" title="계정 추가"><i data-lucide="plus"></i></button>
+    </header>
+    <div id="tools">
+      <strong id="count">인증 코드</strong>
+      <button id="status"><i data-lucide="cloud"></i><span></span></button>
+    </div>
+    <div id="list"></div>
+    <section id="empty">
+      <div class="mark"><i data-lucide="scan-qr-code"></i></div>
+      <h2>첫 계정을 추가하세요</h2>
+      <p>QR 코드를 스캔하거나 서비스에서 발급한<br>비밀 키를 입력하면 인증 코드가 표시돼요.</p>
+      <button class="primary" id="start"><i data-lucide="plus"></i>계정 추가</button>
+      <button id="connect" class="text">기존 보관함 연결</button>
+    </section>
+  </main>
+  <section id="gate">
+    <img src="icon.png" alt=""><h2>UniOTP</h2>
+    <p id="notice" role="status">보관함 여는 중…</p>
+    <form id="unlock" hidden autocomplete="off">
+      <input type="password" id="password" placeholder="앱 비밀번호" required>
+      <button class="primary">잠금 해제</button>
+    </form>
+    <button id="retry" hidden>다시 열기</button>
+  </section>
+  <dialog id="editor">
+    <header><h2>계정 추가</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
+    <div class="pair">
+      <button id="camera"><i data-lucide="scan-line"></i>QR 스캔</button>
+      <button id="gallery"><i data-lucide="image"></i>이미지 열기</button>
+      <input type="file" id="photo" accept="image/*" hidden>
+    </div>
+    <video id="preview" playsinline muted hidden></video>
+    <form id="new" autocomplete="off">
+      <label>비밀 키 또는 otpauth 주소<input id="secret" type="password" required maxlength="8192" placeholder="Base32 키 또는 otpauth://…" spellcheck="false"></label>
+      <div id="manual">
+        <label>서비스 이름<input id="issuer" maxlength="128" placeholder="GitHub"></label>
+        <label>계정 이름<input id="account" maxlength="256" placeholder="이메일 또는 사용자 이름"></label>
+        <details><summary>고급 설정</summary>
+          <div class="pair">
+            <label>알고리즘<select id="algorithm"><option>SHA1</option><option>SHA256</option><option>SHA512</option></select></label>
+            <label>자릿수<input id="digits" type="number" value="6" min="1" max="9" required></label>
+            <label>주기(초)<input id="period" type="number" min="1" max="86400" value="30" required></label>
+          </div>
+        </details>
+      </div>
+      <p id="decoded" hidden></p>
+      <button class="primary">추가하기</button>
+    </form>
+  </dialog>
+  <dialog id="options">
+    <header><h2>설정</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
+    <h3>기기 간 동기화</h3>
+    <button id="vaultButton" class="wide"><i data-lucide="cloud"></i>UniOTP 보관함<i data-lucide="chevron-right"></i></button>
+    <h3>보안</h3>
+    <p>앱 비밀번호를 설정하면 창을 최소화하거나 앱을 벗어날 때 잠겨요. 비밀번호를 잊으면 기기에서 복구할 수 없어요.</p>
+    <form id="protect" autocomplete="off">
+      <input type="password" id="current" placeholder="현재 비밀번호" hidden>
+      <input type="password" id="pass" placeholder="새 비밀번호 (8자 이상)" minlength="8" required>
+      <input type="password" id="confirmPass" placeholder="새 비밀번호 확인" required>
+      <button class="primary">비밀번호 설정</button>
+    </form>
+    <button id="removePass" class="text" hidden>비밀번호 제거</button>
+    <p class="note">복사된 코드는 앱이 실행 중이고 클립보드에 접근할 수 있을 때 30초 후 지워요.</p>
+  </dialog>
+  <dialog id="vault">
+    <header><h2>UniOTP 보관함</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
+    <p id="syncText"></p>
+    <div id="offline">
+      <p>Windows와 Android에서 계정을 동기화해요. Apple의 iCloud 계정은 별도로 관리돼요.</p>
+      <form id="join" autocomplete="off">
+        <label>기존 보관함<input id="recovery" type="password" placeholder="복구 키" required></label>
+        <button class="primary">복구 키로 연결</button>
+      </form>
+      <p id="noJoin" class="note">다른 보관함으로의 연결은 계정이 없는 기기에서만 가능해요.</p>
+      <h3>새 보관함</h3>
+      <p>이 기기의 계정 전체를 암호화해 UniOTP 서버에 저장해요. 최초 등록에는 일회용 초대 코드가 필요해요.</p>
+      <form id="create" autocomplete="off">
+        <input type="password" id="invite" placeholder="초대 코드" required>
+        <button>새 보관함 만들기</button>
+      </form>
+    </div>
+    <div id="online">
+      <button class="primary wide" id="syncNow"><i data-lucide="refresh-cw"></i>지금 동기화</button>
+      <button class="text" id="disconnect">이 기기 연결 해제</button>
+    </div>
+    <div id="backup">
+      <h3>복구 키</h3>
+      <p>키를 가진 사람은 모든 계정을 열고 수정할 수 있어요. 안전한 곳에 따로 보관하고 다른 사람과 공유하지 마세요.</p>
+      <button class="wide" id="reveal"><i data-lucide="eye"></i>복구 키 표시</button>
+      <input readonly hidden id="key" aria-label="복구 키">
+      <button hidden class="text" id="copyKey">복구 키 복사</button>
+      <button hidden class="text" id="resume">등록 결과 다시 확인</button>
+    </div>
+  </dialog>
+  <dialog id="action">
+    <header><h2 id="selected"></h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
+    <div class="pair">
+      <button id="up"><i data-lucide="arrow-up"></i>위로</button>
+      <button id="down"><i data-lucide="arrow-down"></i>아래로</button>
+    </div>
+    <p>삭제하면 이 계정의 인증 코드를 만들 수 없어요. 동기화된 다른 기기에서도 사라져요.</p>
+    <button id="delete" class="danger wide">계정 삭제</button>
+  </dialog>
+  <dialog id="confirm">
+    <h2 id="question"></h2><p id="detail"></p>
+    <div class="pair"><button data-close>취소</button><button class="danger" id="yes">확인</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <template id="row">
+    <article>
+      <button class="code">
+        <span class="avatar"></span>
+        <span class="names"><strong></strong><small></small><bdi></bdi></span>
+        <span class="ring"><span></span></span>
+      </button>
+      <button class="more" aria-label="계정 관리"><i data-lucide="ellipsis"></i></button>
+    </article>
+  </template>
+</body>
+</html>

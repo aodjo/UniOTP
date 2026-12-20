@@ -2,7 +2,7 @@
 
 Cloudflare Worker가 인증과 버전 검사를 담당하고 D1에 보관함별 최신 암호문 한 건을 저장한다. 운영 주소는 [uniotp-sync.aod-jo.workers.dev](https://uniotp-sync.aod-jo.workers.dev/health)다. `GET /health`는 Worker와 프로토콜 버전만 확인한다. D1까지 확인하려면 아래 연동 테스트를 실행한다.
 
-[Swift 클라이언트](../UniOTP/Sync/VaultClient.swift)는 Apple 앱 타깃에 포함된다. 기존 앱의 설정 화면, SwiftData, Keychain 및 CloudKit에는 아직 연결하지 않았다. 사용자가 동기화를 활성화하기 전에는 기존 계정을 전송하지 않는다. Windows 클라이언트는 같은 규격을 구현하면 된다.
+[Swift 클라이언트](../UniOTP/Sync/VaultClient.swift)는 Apple 앱 타깃에 포함된다. 기존 앱의 설정 화면, SwiftData, Keychain 및 CloudKit에는 아직 연결하지 않았다. 사용자가 동기화를 활성화하기 전에는 기존 계정을 전송하지 않는다. [Windows 및 Android 앱](../clients/README.md)은 이 규격으로 선택적 동기화를 지원한다.
 
 ## 설치 및 검증
 

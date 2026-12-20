@@ -1,0 +1,272 @@
+package dev.junx.uniotp;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.*;
+import android.security.keystore.*;
+import android.util.AtomicFile;
+import android.util.Base64;
+import android.view.*;
+import android.webkit.*;
+import android.widget.FrameLayout;
+import org.json.JSONObject;
+
+import java.io.*;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.Arrays;
+import java.util.concurrent.*;
+import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.net.ssl.HttpsURLConnection;
+
+public final class MainActivity extends Activity {
+    private static final String ORIGIN = "https://appassets.androidplatform.net/";
+    private static final String HOME = ORIGIN + "index.html";
+    private static final String ENDPOINT = "https://uniotp-sync.aod-jo.workers.dev/v1/vault";
+    private static final String ALIAS = "UniOTP.local.v1";
+    private static final ExecutorService DISK = Executors.newSingleThreadExecutor();
+    private static final ExecutorService NETWORK = Executors.newFixedThreadPool(2);
+    private WebView web;
+    private PermissionRequest camera;
+    private ValueCallback<Uri[]> picker;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        FrameLayout frame = new FrameLayout(this);
+        web = new WebView(this);
+        frame.addView(web);
+        setContentView(frame);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            frame.setOnApplyWindowInsetsListener((view, insets) -> {
+                var edges = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() |
+                    WindowInsets.Type.displayCutout());
+                view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        WebSettings settings = web.getSettings();
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptEnabled(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        CookieManager.getInstance().setAcceptCookie(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return true;
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String url = r.getUrl().toString();
+                if (url.startsWith(ORIGIN)) {
+                    String name = url.substring(ORIGIN.length());
+                    String mime = switch (name) {
+                        case "index.html" -> "text/html";
+                        case "style.css" -> "text/css";
+                        case "main.js" -> "text/javascript";
+                        case "icon.png" -> "image/png";
+                        case "licenses.txt" -> "text/plain";
+                        default -> null;
+                    };
+                    if (mime != null) try {
+                        return new WebResourceResponse(mime, "UTF-8", getAssets().open(name));
+                    } catch (IOException ignored) {}
+                }
+                return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null, null);
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(PermissionRequest req) {
+                if (!ORIGIN.equals(req.getOrigin().toString().replaceAll("/+$", "") + "/") || !HOME.equals(web.getUrl()) ||
+                    !Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) || camera != null) {
+                    req.deny();
+                } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    camera = req;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+                }
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest req) {
+                if (req == camera) camera = null;
+            }
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> result, FileChooserParams params) {
+                if (!HOME.equals(v.getUrl()) || picker != null) return false;
+                picker = result;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 2);
+                } catch (ActivityNotFoundException e) { picker = null; return false; }
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "UniOTP");
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        web.loadUrl(HOME);
+    }
+
+    private void handleBack() {
+        web.evaluateJavascript("window.back?.() === true", handled -> {
+            if (!"true".equals(handled)) moveTaskToBack(true);
+        });
+    }
+    @Override public void onBackPressed() { handleBack(); }
+    @Override protected void onStop() {
+        if (picker == null && camera == null) web.evaluateJavascript("window.hideApp?.()", null);
+        super.onStop();
+    }
+    @Override protected void onDestroy() {
+        web.removeJavascriptInterface("UniOTP");
+        web.destroy();
+        super.onDestroy();
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != 1 || camera == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED && HOME.equals(web.getUrl()))
+            camera.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        else camera.deny();
+        camera = null;
+    }
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != 2 || picker == null) return;
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        picker.onReceiveValue(uri != null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
+        picker = null;
+    }
+
+    private final class Bridge {
+        @JavascriptInterface public void send(String message) {
+            runOnUiThread(() -> {
+                if (isDestroyed() || !HOME.equals(web.getUrl())) return;
+                try {
+                    JSONObject args = new JSONObject(message);
+                    int id = args.getInt("id");
+                    String op = args.getString("op");
+                    if ("copy".equals(op)) {
+                        copy(args.getString("text"));
+                        respond(id, true, false);
+                        return;
+                    }
+                    ("request".equals(op) ? NETWORK : DISK).execute(() -> {
+                        try {
+                            Object value = switch (op) {
+                                case "load" -> read();
+                                case "save" -> save(args.getString("data"));
+                                case "request" -> request(args);
+                                default -> throw new IllegalArgumentException();
+                            };
+                            respond(id, value, false);
+                        } catch (Exception e) { respond(id, null, true); }
+                    });
+                } catch (Exception ignored) {}
+            });
+        }
+    }
+
+    private void respond(int id, Object value, boolean error) {
+        runOnUiThread(() -> {
+            if (isDestroyed() || !HOME.equals(web.getUrl())) return;
+            try {
+                JSONObject reply = new JSONObject().put("id", id).put("error", error)
+                    .put("value", value == null ? JSONObject.NULL : value);
+                web.evaluateJavascript("window.receive(JSON.parse(" + JSONObject.quote(reply.toString()) + "))", null);
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void copy(String text) {
+        ClipboardManager board = getSystemService(ClipboardManager.class);
+        String label = "UniOTP-" + java.util.UUID.randomUUID();
+        ClipData clip = ClipData.newPlainText(label, text);
+        PersistableBundle flags = new PersistableBundle();
+        flags.putBoolean("android.content.extra.IS_SENSITIVE", true);
+        clip.getDescription().setExtras(flags);
+        board.setPrimaryClip(clip);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            ClipDescription current = board.getPrimaryClipDescription();
+            if (current != null && label.equals(current.getLabel())) board.clearPrimaryClip();
+        }, 30000);
+    }
+
+    private SecretKey key(boolean create) throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        SecretKey existing = (SecretKey)store.getKey(ALIAS, null);
+        if (existing != null || !create) return existing;
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256).build());
+        return generator.generateKey();
+    }
+
+    private AtomicFile file() { return new AtomicFile(new File(getNoBackupFilesDir(), "vault.bin")); }
+    private String read() throws Exception {
+        AtomicFile file = file();
+        if (!file.getBaseFile().exists()) return null;
+        byte[] record = file.readFully();
+        Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
+        aes.init(Cipher.DECRYPT_MODE, key(false), new GCMParameterSpec(128, record, 0, 12));
+        return new String(aes.doFinal(record, 12, record.length - 12), StandardCharsets.UTF_8);
+    }
+    private boolean save(String text) throws Exception {
+        Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
+        aes.init(Cipher.ENCRYPT_MODE, key(true));
+        byte[] encrypted = aes.doFinal(text.getBytes(StandardCharsets.UTF_8));
+        AtomicFile file = file();
+        FileOutputStream out = file.startWrite();
+        try {
+            out.write(aes.getIV());
+            out.write(encrypted);
+            file.finishWrite(out);
+        } catch (Exception e) { file.failWrite(out); throw e; }
+        return true;
+    }
+
+    private JSONObject request(JSONObject args) throws Exception {
+        HttpsURLConnection conn = (HttpsURLConnection)new URL(ENDPOINT).openConnection();
+        try {
+            String method = args.getString("method");
+            if (!method.matches("GET|PUT|POST")) throw new IllegalArgumentException();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(12000);
+            conn.setInstanceFollowRedirects(false);
+            conn.setUseCaches(false);
+            conn.setRequestMethod(method);
+            conn.setRequestProperty("Authorization", "Bearer " + args.getString("token"));
+            long revision = args.getLong("revision");
+            if (revision > 0) conn.setRequestProperty(method.equals("GET") ? "If-None-Match" : "If-Match",
+                "\"" + revision + "\"");
+            if (method.equals("POST")) conn.setRequestProperty("X-UniOTP-Invite", args.getString("invite"));
+            if (!method.equals("GET")) {
+                byte[] body = Base64.decode(args.getString("body"), Base64.NO_WRAP);
+                conn.setDoOutput(true);
+                conn.setFixedLengthStreamingMode(body.length);
+                conn.setRequestProperty("Content-Type", "application/octet-stream");
+                try (OutputStream stream = conn.getOutputStream()) { stream.write(body); }
+            }
+            int status = conn.getResponseCode();
+            ByteArrayOutputStream data = new ByteArrayOutputStream();
+            if (status == 200) try (InputStream in = conn.getInputStream()) {
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    if (data.size() + n > 262144) throw new IOException();
+                    data.write(buffer, 0, n);
+                }
+            }
+            return new JSONObject().put("status", status).put("tag", conn.getHeaderField("ETag"))
+                .put("body", Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP));
+        } finally { conn.disconnect(); }
+    }
+}

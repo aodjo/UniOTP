@@ -1,0 +1,10 @@
+node_modules/
+dist/
+**/bin/
+**/obj/
+.gradle/
+local.properties
+*.jks
+*.keystore
+*.apk
+*.aab
