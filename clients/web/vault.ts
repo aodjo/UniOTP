@@ -1,10 +1,13 @@
 import {native} from './bridge'
 import {base64, decode, validate, type Vault} from './otp'
 
-export type Identity = {owner:string, session:string, existing:boolean, expires:number}
+export type Identity = {email?:string, owner:string, session:string, existing:boolean, expires:number}
 export interface State {
   doc: Vault
+  // Keep the persisted apple field so older encrypted installations can migrate in place.
   link?: {key: string, revision: number, dirty: boolean, moved: boolean, apple?: Identity}
+  // Never offer another account the cached rows left behind at sign-out.
+  disconnected?: boolean
   pendingKey?: string
   pendingOwner?: string
 }
@@ -72,9 +75,9 @@ async function request(args: object) {
   if (Date.now() < cooldown) throw new Error('잠시 후 다시 동기화해 주세요.')
   const result = await native<Response>('request', args)
   switch (result.status) {
-    case 401: throw new Error('Apple 계정으로 다시 로그인해 주세요.')
+    case 401: throw new Error('UniOTP 계정으로 다시 로그인해 주세요.')
     case 409: throw new Error('이미 등록된 보관함이에요. 다시 로그인해 주세요.')
-    case 403: throw new Error('사용할 수 없는 초대 코드예요. 등록한 적이 있다면 복구 키로 연결해 주세요.')
+    case 403: throw new Error('이 보관함에 연결할 수 없어요.')
     case 404: throw new Error('이 복구 키의 보관함을 찾지 못했어요.')
     case 412: throw new Error('다른 기기의 변경을 다시 확인할게요.')
     case 429: cooldown = Date.now() + 60000; throw new Error('요청이 많아 1분 뒤 다시 시도할게요.')
@@ -95,13 +98,13 @@ async function fetchVault(secret: string, known = 0, apple?: Identity) {
   return {doc, revision:reply.revision}
 }
 
-async function write(secret: string, doc: Vault, current: number, invite?: string, apple?:Identity) {
+async function write(secret: string, doc: Vault, current: number, apple:Identity) {
   const {token,key} = await keys(secret)
   const revision = current + 1
   const body = await seal(validate(doc), key, 'UniOTP/v1/' + revision)
   if (decode(body).length > limit) throw new Error('보관함 용량을 초과했어요.')
-  const reply = await request({method:current === 0 ? 'POST' : 'PUT', invite, session:apple?.session, token, revision:current, body})
-  if (reply.status !== (invite ? 201 : 204) || reply.revision !== revision)
+  const reply = await request({method:current === 0 ? 'POST' : 'PUT', session:apple.session, token, revision:current, body})
+  if (reply.status !== (current === 0 ? 201 : 204) || reply.revision !== revision)
     throw new Error('저장 결과를 확인하지 못했어요.')
   return revision
 }
@@ -109,17 +112,12 @@ async function write(secret: string, doc: Vault, current: number, invite?: strin
 function linked(doc: Vault, key: string, revision: number, apple?:Identity): State {
   return {doc, link:{key, revision, apple, dirty:false, moved:false}}
 }
-export async function create(state: State, invite: string) {
-  if (!/^[0-9a-f]{64}$/i.test(invite) || !state.pendingKey) throw new Error('초대 코드를 확인해 주세요.')
-  const doc = {...state.doc, deleted:[]}
-  return linked(doc, state.pendingKey, await write(state.pendingKey, doc, 0, invite.toLowerCase()))
-}
-export async function createApple(state: State, apple: Identity) {
+export async function createAccount(state: State, apple: Identity) {
   if (state.pendingOwner !== apple.owner || !state.pendingKey) throw Error()
-  const doc = {...state.doc, deleted:[]}
-  return linked(doc,state.pendingKey,await write(state.pendingKey,doc,0,undefined,apple),apple)
+  const doc = {...state.doc, accounts:state.disconnected ? [] : state.doc.accounts, deleted:[]}
+  return linked(doc,state.pendingKey,await write(state.pendingKey,doc,0,apple),apple)
 }
-export async function join(secret: string, apple?:Identity) {
+export async function join(secret: string, apple:Identity) {
   const remote = await fetchVault(secret,0,apple)
   if (!remote) throw new Error('연결할 수 없어요.')
   return linked(remote.doc, secret, remote.revision,apple)
@@ -136,9 +134,10 @@ export function merge(local: Vault, remote: Vault, moved: boolean): Vault {
 }
 export async function sync(state: State): Promise<State> {
   const link = state.link!
+  if (!link.apple?.email) throw new Error("먼저 로그인해 주세요.")
   const remote = await fetchVault(link.key, link.revision,link.apple)
   if (!link.dirty) return remote ? linked(remote.doc, link.key, remote.revision,link.apple) : state
   const doc = remote ? merge(state.doc, remote.doc, link.moved) : state.doc
-  const revision = await write(link.key, doc, remote?.revision ?? link.revision,undefined,link.apple)
+  const revision = await write(link.key, doc, remote?.revision ?? link.revision,link.apple)
   return linked(doc, link.key, revision,link.apple)
 }

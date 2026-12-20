@@ -112,7 +112,6 @@ sealed class Program : Window
                 "load" => Read(),
                 "save" => Save(args.GetProperty("data").GetString()!),
                 "copy" => Copy(args.GetProperty("text").GetString()!),
-                "authorize" => Authorize(args.GetProperty("url").GetString()!),
                 "request" => await Request(args),
                 _ => throw new InvalidOperationException()
             };
@@ -158,34 +157,26 @@ sealed class Program : Window
         catch (ExternalException) { }
     }
 
-    static bool Authorize(string url)
-    {
-        if (!url.StartsWith("https://appleid.apple.com/auth/authorize?", StringComparison.Ordinal))
-            throw new ArgumentException();
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
-        return true;
-    }
-
     static async Task<object> Request(JsonElement args)
     {
-        bool apple = args.TryGetProperty("action", out var operation);
-        var method = apple ? "POST" : args.GetProperty("method").GetString();
+        bool accountAPI = args.TryGetProperty("action", out var operation);
+        var method = accountAPI ? "POST" : args.GetProperty("method").GetString();
         if (method is not ("GET" or "PUT" or "POST")) throw new ArgumentException();
-        string path = apple ? operation.GetString()! : "";
-        if (apple && !System.Text.RegularExpressions.Regex.IsMatch(path, "^[a-z]+$")) throw new ArgumentException();
-        using var request = new HttpRequestMessage(new HttpMethod(method), apple
-            ? Endpoint.Replace("/vault", "/apple/") + path : Endpoint);
+        string path = accountAPI ? operation.GetString()! : "";
+        if (accountAPI && !System.Text.RegularExpressions.Regex.IsMatch(path, "^[a-z]+$")) throw new ArgumentException();
+        using var request = new HttpRequestMessage(new HttpMethod(method), accountAPI
+            ? Endpoint.Replace("/vault", "/account/") + path : Endpoint);
         if (args.TryGetProperty("session", out var session)) request.Headers.Add("X-UniOTP-Session", session.GetString());
-        if (apple)
+        if (accountAPI)
         {
             request.Content = new StringContent(args.GetProperty("payload").GetRawText(), Encoding.UTF8, "application/json");
             using var result = await Client.SendAsync(request);
             return new { status = (int)result.StatusCode, data = await result.Content.ReadAsStringAsync() };
         }
+        if (!args.TryGetProperty("session", out _)) throw new ArgumentException();
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", args.GetProperty("token").GetString());
         var revision = args.GetProperty("revision").GetInt64();
         if (revision > 0) request.Headers.Add(method == "GET" ? "If-None-Match" : "If-Match", $"\"{revision}\"");
-        if (method == "POST") request.Headers.Add("X-UniOTP-Invite", args.GetProperty("invite").GetString());
         if (method != "GET")
         {
             request.Content = new ByteArrayContent(args.GetProperty("body").GetBytesFromBase64());

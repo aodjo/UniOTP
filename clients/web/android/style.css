@@ -102,8 +102,6 @@ dialog p,dialog p.note { font-size:13px; line-height:1.45; margin:7px 16px 18px;
 .group.links button { color:var(--blue) }
 .group.links button.danger { background:transparent; color:var(--red) }
 #lock[hidden],.group:has(>#lock[hidden]) { display:none }
-#status { font-size:14px; color:var(--muted); height:44px; min-height:44px; padding-left:16px; background:none }
-#status.bad { color:var(--red) }
 #version { margin-left:auto; color:var(--muted) }
 #options .toggle { flex:none; display:block; appearance:none; padding:0; width:49px; height:30px; background:#87878d40;
   border-radius:18px; margin-left:auto; position:relative; transition:background .2s }
@@ -141,16 +139,11 @@ dialog p,dialog p.note { font-size:13px; line-height:1.45; margin:7px 16px 18px;
 #unavailable button { margin:auto }
 #finder:has(#unavailable:not([hidden])) .reticle { display:none }
 #vault header button { margin:0 }
-#vault #signIn { background:#000; color:#fff; font-weight:600; border-radius:13px; height:48px; font-size:17px }
-@media(prefers-color-scheme:dark) { #vault #signIn { background:#fff; color:black } }
-#vault form,#vault #online,#vault #backup,#vault #offline { background:var(--paper); padding:14px 16px; border-radius:19px; margin:16px 0 }
+#vault form,#vault #online,#vault #backup { background:var(--paper); padding:14px 16px; border-radius:19px; margin:16px 0 }
 #vault form input,#vault #key { margin-top:6px; background:var(--sheet); padding:0 12px; border-radius:12px }
-#vault button:not(.primary):not(#signIn):not([data-close]) { background:var(--paper); color:var(--blue) }
+#vault button:not(.primary):not([data-close]) { background:var(--paper); color:var(--blue) }
 #vault button#disconnect { color:var(--red) }
-#vault #offline form { padding:0 }
-#vault #offline summary,#vault #offline label { margin:0; font-size:15px; font-weight:400 }
 #vault #syncText { text-align:center; margin:12px auto }
-#vault #pending { margin-bottom:14px }
 #action button.danger,#confirm button.danger { background:var(--paper); color:var(--red) }
 #action .pair { background:var(--paper); border-radius:18px }
 #confirm { margin:auto; width:min(315px,90vw); padding:20px 16px 14px; border-radius:28px; text-align:center; background:var(--glass); backdrop-filter:blur(28px) }

@@ -153,15 +153,6 @@ public final class MainActivity extends Activity {
                     JSONObject args = new JSONObject(message);
                     int id = args.getInt("id");
                     String op = args.getString("op");
-                    if ("authorize".equals(op)) {
-                        String url = args.getString("url");
-                        if (!url.startsWith("https://appleid.apple.com/auth/authorize?")) {respond(id,null,true);return;}
-                        try {
-                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                            respond(id,true,false);
-                        } catch (ActivityNotFoundException e) { respond(id,null,true); }
-                        return;
-                    }
                     if ("preferences".equals(op)) {
                         JSONObject settings = new JSONObject()
                             .put("intro", preferences.getBoolean("intro", false))
@@ -272,13 +263,13 @@ public final class MainActivity extends Activity {
     }
 
     private JSONObject request(JSONObject args) throws Exception {
-        boolean apple = args.has("action");
+        boolean accountAPI = args.has("action");
         String action = args.optString("action");
-        if (apple && !action.matches("[a-z]+")) throw new IllegalArgumentException();
-        String endpoint = apple ? ENDPOINT.replace("/vault", "/apple/") + action : ENDPOINT;
+        if (accountAPI && !action.matches("[a-z]+")) throw new IllegalArgumentException();
+        String endpoint = accountAPI ? ENDPOINT.replace("/vault", "/account/") + action : ENDPOINT;
         HttpsURLConnection conn = (HttpsURLConnection)new URL(endpoint).openConnection();
         try {
-            String method = apple ? "POST" : args.getString("method");
+            String method = accountAPI ? "POST" : args.getString("method");
             if (!method.matches("GET|PUT|POST")) throw new IllegalArgumentException();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(12000);
@@ -286,18 +277,18 @@ public final class MainActivity extends Activity {
             conn.setUseCaches(false);
             conn.setRequestMethod(method);
             if (args.has("session")) conn.setRequestProperty("X-UniOTP-Session",args.getString("session"));
-            if (apple) {
+            if (accountAPI) {
                 byte[] body = args.getJSONObject("payload").toString().getBytes(StandardCharsets.UTF_8);
                 conn.setDoOutput(true);
                 conn.setFixedLengthStreamingMode(body.length);
                 conn.setRequestProperty("Content-Type", "application/json");
                 try (OutputStream stream = conn.getOutputStream()) { stream.write(body); }
             } else {
+                if (!args.has("session")) throw new IllegalArgumentException();
                 conn.setRequestProperty("Authorization", "Bearer " + args.getString("token"));
                 long revision = args.getLong("revision");
                 if (revision > 0) conn.setRequestProperty(method.equals("GET") ? "If-None-Match" : "If-Match",
                     "\"" + revision + "\"");
-                if (method.equals("POST")) conn.setRequestProperty("X-UniOTP-Invite", args.getString("invite"));
                 if (!method.equals("GET")) {
                     byte[] body = Base64.decode(args.getString("body"), Base64.NO_WRAP);
                     conn.setDoOutput(true);
@@ -316,7 +307,7 @@ public final class MainActivity extends Activity {
                     data.write(buffer, 0, n);
                 }
             }
-            if (apple) return new JSONObject().put("status",status).put("data",data.toString("UTF-8"));
+            if (accountAPI) return new JSONObject().put("status",status).put("data",data.toString("UTF-8"));
             return new JSONObject().put("status", status).put("tag", conn.getHeaderField("ETag"))
                 .put("body", Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP));
         } finally { conn.disconnect(); }

@@ -54,13 +54,12 @@ export function options(locked:boolean) {
   el('options').scrollTop=0
 }
 
-export function status(linked:boolean, empty:boolean, error:boolean, busy:boolean) {
+export function status(empty:boolean, error:boolean, busy:boolean) {
   if (empty) {
     el('nav').classList.remove('compact')
     el('nav').style.removeProperty('--travel')
     el('nav').style.removeProperty('--alpha')
   }
-  el('appTitle').textContent = linked ? 'UniOTP · Apple' : 'UniOTP'
   el('refresh').hidden = !empty && !error
   field('refresh').disabled = busy
   el('refresh').classList.toggle('busy',busy)
@@ -175,7 +174,7 @@ export function setup(actions:Actions) {
   back.onclick=()=>{close(); if (fromSettings) el('settings').click()}
   dialog('vault').addEventListener('close',()=>{fromSettings=false})
   el('options').addEventListener('click',e=>{
-    if ((e.target as Element).closest('#status,#vaultButton')) fromSettings=true
+    if ((e.target as Element).closest('#vaultButton')) fromSettings=true
   },true)
   const editor=dialog('editor')
   const video=el('preview') as HTMLVideoElement

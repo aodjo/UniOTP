@@ -11,60 +11,76 @@
 </head>
 <body>
   <!-- platform -->
+  <section id="accountGate" hidden>
+    <img src="icon.png" width="68" height="68" alt="">
+    <h1>UniOTP</h1>
+    <button id="enterAccount" class="primary">로그인 또는 회원가입</button>
+  </section>
+  <dialog id="approval">
+    <h2>새 기기를 연결할까요?</h2>
+    <strong id="approvalCode"></strong>
+    <p>직접 연결하는 기기의 번호와 같을 때만 승인하세요. 승인한 기기는 모든 계정을 읽고 수정할 수 있어요.</p>
+    <div class="pair"><button data-close>취소</button><button class="primary" id="approve">승인</button></div>
+  </dialog>
   <dialog id="vault">
     <header><h2>UniOTP 보관함</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
-    <p id="syncText"></p>
-    <section id="apple">
-      <button class="wide" id="signIn">Apple로 로그인</button>
-      <form id="appleCode" hidden autocomplete="off">
-        <label>브라우저에서 받은 8자리 확인 번호<input id="pin" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required></label>
-        <button class="primary">로그인 완료</button>
+
+    <section id="accountAuth">
+      <form id="accountForm" hidden>
+        <fieldset id="authFields">
+          <legend id="loginTitle">로그인</legend>
+          <label>이메일<input id="loginEmail" type="email" autocomplete="username" autocapitalize="none" maxlength="254" required></label>
+          <label id="verifyEmail" hidden>이메일 인증 번호
+            <span class="mailLine"><input id="mailCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" placeholder="8자리"><button type="button" id="sendMail">인증 번호 받기</button></span>
+          </label>
+          <label><span id="passwordLabel">비밀번호</span><input id="loginPassword" type="password" autocomplete="current-password" minlength="12" maxlength="256" required></label>
+          <p id="resetHint" hidden>모든 기기에서 로그아웃되지만 기존 OTP는 유지돼요. 보관함을 열려면 연결된 기기나 복구 키가 필요할 수 있어요.</p>
+          <p id="authNotice" role="status"></p>
+          <button id="loginSubmit" type="submit" class="primary">로그인</button>
+          <div class="accountLinks">
+            <button type="button" id="signup">회원가입</button>
+            <button type="button" id="resetAccount">비밀번호 찾기</button>
+            <button type="button" id="backToLogin" hidden>로그인으로 돌아가기</button>
+            <button type="button" id="cancelLogin">취소</button>
+          </div>
+        </fieldset>
       </form>
+      <button class="text" id="signIn" hidden>UniOTP 로그인</button>
       <div hidden id="first">
-        <p>이 기기의 전체 계정을 암호화해 Apple 계정에 연결된 UniOTP 보관함에 저장해요.</p>
-        <button class="primary wide" id="register">보관함 만들기</button>
+        <p id="copyNotice">이 기기에 있던 OTP를 암호화해 로그인한 계정에 연결해요.</p>
+        <button class="primary wide" id="register">연결</button>
       </div>
       <div hidden id="pair">
-        <p>기존 기기의 UniOTP 보관함에서 연결 요청을 확인하세요. 두 기기의 번호가 일치할 때만 승인하세요.</p>
-        <label id="mergeRow" hidden><input type="checkbox" id="allowMerge">이 기기의 계정도 기존 보관함에 병합해요.</label>
-        <button class="wide" id="ask">기기 승인 요청</button>
-        <strong id="match"></strong>
-        <button class="text" id="receive">승인 결과 확인</button>
-        <form id="restore" autocomplete="off">
-          <input id="restoreKey" type="password" placeholder="복구 키로 직접 연결" required>
-          <button>복구 키로 연결</button>
+        <div id="waiting" role="status">
+          <h3>기기 승인 대기 중</h3>
+          <strong id="match"></strong>
+          <p>이미 연결된 기기에서 UniOTP를 열고 번호가 같으면 승인하세요.</p>
+          <small>요청은 5분 동안 유효해요.</small>
+        </div>
+        <p id="requestError" role="status"></p>
+        <label id="mergeRow" hidden><input type="checkbox" id="allowMerge">이 기기의 계정도 보관함에 병합하는 데 동의해요.</label>
+        <button class="wide" id="ask">다시 요청</button>
+        <button class="wide" id="useKey">복구 키로 연결</button>
+        <form id="restore" autocomplete="off" hidden>
+          <input id="restoreKey" type="password" placeholder="복구 키" required>
+          <button class="primary">연결</button>
         </form>
+        <button class="text" id="cancelPair">취소</button>
       </div>
-      <button class="wide" id="pending" hidden>다른 기기 연결 요청 확인</button>
     </section>
-    <div id="offline">
-      <details><summary>기존 초대 코드 방식</summary>
-      <p>Windows와 Android에서 계정을 동기화해요. Apple의 iCloud 계정은 별도로 관리돼요.</p>
-      <form id="join" autocomplete="off">
-        <label>기존 보관함<input id="recovery" type="password" placeholder="복구 키" required></label>
-        <button class="primary">복구 키로 연결</button>
-      </form>
-      <p id="noJoin" class="note">다른 보관함으로의 연결은 계정이 없는 기기에서만 가능해요.</p>
-      <h3>새 보관함</h3>
-      <p>이 기기의 계정 전체를 암호화해 UniOTP 서버에 저장해요. 최초 등록에는 일회용 초대 코드가 필요해요.</p>
-      <form id="create" autocomplete="off">
-        <input type="password" id="invite" placeholder="초대 코드" required>
-        <button>새 보관함 만들기</button>
-      </form>
-      </details>
-    </div>
     <div id="online">
-      <button class="primary wide" id="syncNow"><i data-lucide="refresh-cw"></i>지금 동기화</button>
-      <button class="text" id="disconnect">이 기기 연결 해제</button>
+      <p id="accountEmail" hidden></p>
+      <div class="syncLine"><span id="syncText"></span><button id="syncNow"><i data-lucide="refresh-cw"></i>지금 동기화</button></div>
+      <details id="devices" hidden><summary>로그인 기기 관리</summary><div id="deviceList"></div></details>
+
     </div>
     <div id="backup">
-      <h3>복구 키</h3>
-      <p>복구 키는 보관함을 여는 데 필요해요. 안전한 곳에 따로 보관하고 다른 사람과 공유하지 마세요.</p>
+      <p id="keyHintVault" hidden>복구 키를 안전한 곳에 보관하고 다른 사람과 공유하지 마세요.</p>
       <button class="wide" id="reveal"><i data-lucide="eye"></i>복구 키 표시</button>
       <input readonly hidden id="key" aria-label="복구 키">
       <button hidden class="text" id="copyKey">복구 키 복사</button>
-      <button hidden class="text" id="resume">등록 결과 다시 확인</button>
     </div>
+    <button hidden class="text" id="disconnect">이 기기 연결 해제</button>
   </dialog>
   <dialog id="action">
     <header><h2 id="selected"></h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>

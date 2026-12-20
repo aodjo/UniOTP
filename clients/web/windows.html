@@ -15,7 +15,6 @@
       <h2>첫 계정을 추가하세요</h2>
       <p>QR 코드를 스캔하거나 서비스에서 발급한<br>비밀 키를 입력하면 인증 코드가 표시돼요.</p>
       <button class="primary" id="start"><i data-lucide="plus"></i>계정 추가</button>
-      <button id="connect" class="text">기존 보관함 연결</button>
     </section>
   </main>
   <section id="gate">
@@ -54,8 +53,9 @@
   </dialog>
   <dialog id="options">
     <header><h2>설정</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
-    <h3>기기 간 동기화</h3>
+    <h3>동기화</h3>
     <button id="vaultButton" class="wide"><i data-lucide="cloud"></i>UniOTP 보관함<i data-lucide="chevron-right"></i></button>
+    <p class="vaultHelp">연결된 기기에서 인증 코드가 자동으로 동기화돼요.</p>
     <h3>보안</h3>
     <p>앱 비밀번호를 설정하면 창을 최소화하거나 앱을 벗어날 때 잠겨요. 비밀번호를 잊으면 기기에서 복구할 수 없어요.</p>
     <form id="protect" autocomplete="off">

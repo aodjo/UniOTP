@@ -100,8 +100,39 @@ dialog #toast { position:sticky; left:auto; transform:none; bottom:0; margin:12p
   dialog { padding:18px }
 }
 @media(prefers-reduced-motion:reduce) { article { transition:none } }
-#signIn { background:#111; color:white; margin-bottom:12px; border:1px solid var(--line) }
-#match { display:block; text-align:center; font:700 22px monospace; margin:12px 0 }
-#apple { margin-bottom:15px }
+#options .vaultHelp { margin:8px 15px 16px; font-size:13px; line-height:1.45; color:var(--muted) }
+#waiting,#approval,#syncText,#requestError { text-align:center; text-wrap:pretty }
+#waiting { padding:18px 8px; margin:16px 0; background:var(--paper); border-radius:18px }
+#waiting h3 { margin:0; font-size:17px }
+#waiting small { color:var(--muted); font-size:13px }
+#approval { max-width:min(360px,92vw) }
+#devices summary { margin:0; padding:10px 0; font-size:15px }
+#requestError:empty { display:none }
+#pair .wide { margin-top:10px }
+#match,#approvalCode { display:block; text-align:center; font:700 22px monospace; margin:12px 0 }
+#accountAuth { margin-bottom:15px }
 #mergeRow { margin-bottom:12px }
 #allowMerge { display:inline-block; width:18px; height:18px; vertical-align:middle; appearance:auto; -webkit-appearance:checkbox; margin:0 7px 0 0 }
+
+#authFields { margin:0; border:0; padding:0; min-width:0 }
+#authFields legend { padding:0; font-weight:650; font-size:18px }
+#authFields:disabled { opacity:.66 }
+#authNotice:empty { display:none }
+#authNotice,#resetHint { font-size:13px; line-height:1.5; margin:12px 0 0; color:var(--muted) }
+.mailLine,.accountLinks { display:flex; gap:8px; align-items:center }
+.mailLine input { min-width:0 }
+#vault #sendMail { width:auto; margin:6px 0 0; padding:0 8px; color:var(--blue); flex-shrink:0 }
+.accountLinks { justify-content:space-evenly; flex-wrap:wrap; margin-top:10px }
+#vault .accountLinks button { background:transparent; width:auto; margin:0; padding:0 4px; font-size:14px; color:var(--blue) }
+
+#accountEmail { font-size:16px; font-weight:600; overflow-wrap:anywhere; color:var(--ink); margin:0 0 10px }
+#vault .syncLine { display:flex; align-items:center; justify-content:space-between; gap:10px }
+#vault .syncLine #syncText { text-align:left; margin:0; font-size:14px }
+#vault #syncNow { flex-shrink:0; width:auto; font-size:14px; padding:0 10px; gap:6px; color:var(--blue); background:var(--bg) }
+#vault #syncNow:disabled svg { animation:syncRotate 1s linear infinite }
+@keyframes syncRotate { to { transform:rotate(360deg) } }
+#vault #disconnect { color:var(--red); margin-left:auto; width:auto; padding:0 14px }
+
+#accountGate { display:flex; height:100dvh; flex-direction:column; justify-content:center; align-items:center; gap:16px }
+#accountGate img { border-radius:16px }
+#accountGate button { padding-inline:24px }
