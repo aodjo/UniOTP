@@ -584,8 +584,8 @@ private struct OnboardingPhonePreview: View {
     private var accountList: some View {
         VStack(spacing: 0) {
             previewAccount(
-                issuer: "Parsec",
-                account: "me@junx.dev",
+                issuer: "Personal Mail",
+                account: "min@example.com",
                 code: "794 475",
                 letter: "P",
                 remaining: 22,
@@ -596,10 +596,10 @@ private struct OnboardingPhonePreview: View {
                 .padding(.leading, 80)
 
             previewAccount(
-                issuer: "Microsoft",
+                issuer: "Work Cloud",
                 account: "work@example.com",
                 code: "376 521",
-                letter: "M",
+                letter: "W",
                 remaining: 14,
                 progress: 0.46
             )
