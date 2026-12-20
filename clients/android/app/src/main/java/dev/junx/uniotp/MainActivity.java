@@ -153,12 +153,27 @@ public final class MainActivity extends Activity {
                     JSONObject args = new JSONObject(message);
                     int id = args.getInt("id");
                     String op = args.getString("op");
+                    if ("dismissRelease".equals(op)) {
+                        String version = args.optString("version");
+                        if (!version.matches("[0-9]{1,9}[.][0-9]{1,9}[.][0-9]{1,9}")) { respond(id,null,true); return; }
+                        preferences.edit().putString("dismissedReleaseVersion", version).apply();
+                        respond(id,true,false);
+                        return;
+                    }
+                    if ("openRelease".equals(op)) {
+                        String tag = args.optString("tag");
+                        if (!tag.matches("v?[0-9]{1,9}[.][0-9]{1,9}[.][0-9]{1,9}")) { respond(id,null,true); return; }
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aodjo/UniOTP/releases/tag/" + tag)));
+                            respond(id,true,false);
+                        } catch (ActivityNotFoundException e) { respond(id,null,true); }
+                        return;
+                    }
                     if ("preferences".equals(op)) {
                         JSONObject settings = new JSONObject()
                             .put("intro", preferences.getBoolean("intro", false))
                             .put("clear", preferences.getBoolean("clear", true))
-                            .put("delay", preferences.getInt("delay", 30))
-                            .put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+                            .put("delay", preferences.getInt("delay", 30));
                         respond(id, settings, false);
                         return;
                     }
@@ -184,9 +199,13 @@ public final class MainActivity extends Activity {
                         respond(id, true, false);
                         return;
                     }
-                    ("request".equals(op) ? NETWORK : DISK).execute(() -> {
+                    (("request".equals(op) || "releases".equals(op)) ? NETWORK : DISK).execute(() -> {
                         try {
                             Object value = switch (op) {
+                                case "buildInfo" -> new JSONObject().put("platform", "Android")
+                                    .put("dismissed", preferences.getString("dismissedReleaseVersion", ""))
+                                    .put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+                                case "releases" -> getReleases();
                                 case "load" -> read();
                                 case "save" -> save(args.getString("data"));
                                 case "request" -> request(args);
@@ -260,6 +279,29 @@ public final class MainActivity extends Activity {
             file.finishWrite(out);
         } catch (Exception e) { file.failWrite(out); throw e; }
         return true;
+    }
+
+    private String getReleases() throws IOException {
+        URL url = new URL("https://api.github.com/repos/aodjo/UniOTP/releases?per_page=20");
+        HttpsURLConnection conn = (HttpsURLConnection)url.openConnection();
+        try {
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(10000);
+            conn.setRequestProperty("User-Agent", "UniOTP");
+            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            if (conn.getResponseCode() != 200) throw new IOException();
+            try (InputStream in = conn.getInputStream()) {
+                ByteArrayOutputStream data = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int length;
+                while ((length = in.read(buffer)) != -1) {
+                    if (data.size() + length > 2097152) throw new IOException();
+                    data.write(buffer, 0, length);
+                }
+                return data.toString("UTF-8");
+            }
+        } finally { conn.disconnect(); }
     }
 
     private JSONObject request(JSONObject args) throws Exception {

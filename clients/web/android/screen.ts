@@ -13,7 +13,7 @@ const pages = [
   ['설정', '인증 잠금과 보관함 동기화를 관리하고, 복사한 코드의 삭제 시간을 설정할 수 있습니다.']
 ]
 
-type Preferences = {intro:boolean, clear:boolean, delay:number, version:string}
+type Preferences = {intro:boolean, clear:boolean, delay:number}
 let prefs: Preferences | undefined
 let step = 0
 let fromSettings = false
@@ -35,7 +35,6 @@ export async function launch(first:boolean) {
   field('clear').checked = prefs.clear
   field('delay').value = String(prefs.delay)
   el('delayRow').hidden = !prefs.clear
-  el('version').textContent = prefs.version
 }
 
 export function manual() {

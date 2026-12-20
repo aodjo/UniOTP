@@ -19,6 +19,7 @@ sealed class Program : Window
 {
     const string Origin = "https://uniotp.invalid/";
     const string Home = Origin + "index.html";
+    const string Releases = "https://api.github.com/repos/aodjo/UniOTP/releases?per_page=20";
     const string Endpoint = "https://uniotp-sync.aod-jo.workers.dev/v1/vault";
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UniOTP");
     static readonly string FileName = Path.Combine(Folder, "vault.bin");
@@ -109,6 +110,12 @@ sealed class Program : Window
             id = args.GetProperty("id").GetInt32();
             object? value = args.GetProperty("op").GetString() switch
             {
+                "buildInfo" => new {
+                    version = Assembly.GetExecutingAssembly().GetName().Version!.ToString(3),
+                    platform = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "Windows-arm64" : "Windows-x64"
+                },
+                "releases" => await GetReleases(),
+                "openRelease" => OpenRelease(args.GetProperty("tag").GetString()!),
                 "load" => Read(),
                 "save" => Save(args.GetProperty("data").GetString()!),
                 "copy" => Copy(args.GetProperty("text").GetString()!),
@@ -155,6 +162,26 @@ sealed class Program : Window
         await Task.Delay(TimeSpan.FromSeconds(30));
         try { if (sequence != 0 && GetClipboardSequenceNumber() == sequence) Clipboard.Clear(); }
         catch (ExternalException) { }
+    }
+
+    static async Task<string> GetReleases()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Releases);
+        request.Headers.UserAgent.ParseAdd("UniOTP");
+        request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        await response.Content.LoadIntoBufferAsync(2097152);
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    static bool OpenRelease(string tag)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(tag, @"\Av?[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}\z"))
+            throw new ArgumentException();
+        var url = "https://github.com/aodjo/UniOTP/releases/tag/" + tag;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        return true;
     }
 
     static async Task<object> Request(JsonElement args)

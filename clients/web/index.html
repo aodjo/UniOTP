@@ -16,6 +16,14 @@
     <h1>UniOTP</h1>
     <button id="enterAccount" class="primary">로그인 또는 회원가입</button>
   </section>
+  <dialog id="releasePrompt" aria-labelledby="releaseTitle" aria-describedby="releaseMessage">
+    <h2 id="releaseTitle">새 버전이 있어요</h2>
+    <p id="releaseMessage"></p>
+    <div class="pair">
+      <button data-close>닫기</button>
+      <button class="primary" id="viewRelease">업데이트 보기</button>
+    </div>
+  </dialog>
   <dialog id="approval">
     <h2>새 기기를 연결할까요?</h2>
     <strong id="approvalCode"></strong>

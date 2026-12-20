@@ -114,6 +114,14 @@ dialog #toast { position:sticky; left:auto; transform:none; bottom:0; margin:12p
 #mergeRow { margin-bottom:12px }
 #allowMerge { display:inline-block; width:18px; height:18px; vertical-align:middle; appearance:auto; -webkit-appearance:checkbox; margin:0 7px 0 0 }
 
+.releaseInfo { display:flex; align-items:center; justify-content:space-between }
+.releaseInfo { padding:10px 0; font-size:14px }
+.releaseInfo span { color:var(--muted) }
+#releasePrompt { margin:auto; width:min(360px,90vw); text-align:center; text-wrap:pretty }
+#releasePrompt p { margin:12px 0 20px }
+#releasePrompt button { padding:0 8px }
+#options #checkUpdate { color:var(--blue) }
+
 #authFields { margin:0; border:0; padding:0; min-width:0 }
 #authFields legend { padding:0; font-weight:650; font-size:18px }
 #authFields:disabled { opacity:.66 }

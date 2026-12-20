@@ -146,10 +146,10 @@ dialog p,dialog p.note { font-size:13px; line-height:1.45; margin:7px 16px 18px;
 #vault #syncText { text-align:center; margin:12px auto }
 #action button.danger,#confirm button.danger { background:var(--paper); color:var(--red) }
 #action .pair { background:var(--paper); border-radius:18px }
-#confirm { margin:auto; width:min(315px,90vw); padding:20px 16px 14px; border-radius:28px; text-align:center; background:var(--glass); backdrop-filter:blur(28px) }
-#confirm h2 { font-size:17px }
-#confirm p { margin:9px auto 16px; font-size:14px; color:var(--ink) }
-#confirm button { background:var(--well); font-weight:500 }
+:is(#confirm,#releasePrompt) { margin:auto; width:min(315px,90vw); padding:20px 16px 14px; border-radius:28px; text-align:center; background:var(--glass); backdrop-filter:blur(28px) }
+:is(#confirm,#releasePrompt) h2 { font-size:17px }
+:is(#confirm,#releasePrompt) p { margin:9px auto 16px; font-size:14px; color:var(--ink) }
+#confirm button,#releasePrompt [data-close] { background:var(--well); font-weight:500 }
 @media(min-width:660px) {
   #options,#vault,#editor { margin:auto; border-radius:32px; max-height:90vh }
 }
@@ -243,3 +243,5 @@ dialog p,dialog p.note { font-size:13px; line-height:1.45; margin:7px 16px 18px;
 #editor { overflow-x:hidden }
 #intro .introCopy { animation:appear .25s ease-out }
 @keyframes appear { from { opacity:.35; transform:translateY(6px) } }
+
+#releasePrompt[open] { animation:appear .18s ease-out }

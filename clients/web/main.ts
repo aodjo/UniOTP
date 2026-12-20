@@ -1,3 +1,4 @@
+import {releaseUpdates} from './releases'
 import {createIcons, Settings, Plus, LockKeyhole, Cloud, ScanQrCode, ScanLine, Image,
   ChevronRight, X, RefreshCw, Eye, ArrowUp, ArrowDown, Ellipsis} from 'lucide'
 import * as mobile from './android/screen'
@@ -14,7 +15,7 @@ createIcons({icons:{Settings,Plus,LockKeyhole,Cloud,ScanQrCode,ScanLine,Image,Ch
 const el = (id:string) => document.getElementById(id)!
 const input = (id:string) => el(id) as HTMLInputElement
 const dialog = (id:string) => el(id) as HTMLDialogElement
-const activeDialog = () => dialog('approval').open ? dialog('approval') : document.querySelector<HTMLDialogElement>('dialog[open]')
+const activeDialog = () => dialog('releasePrompt').open ? dialog('releasePrompt') : dialog('approval').open ? dialog('approval') : document.querySelector<HTMLDialogElement>('dialog[open]')
 const show = (id:string, visible:boolean) => el(id).hidden = !visible
 const value = (id:string) => input(id).value.trim()
 const now = () => Math.floor(Date.now()/1000)
@@ -460,6 +461,7 @@ async function start(password?:string) {
       .catch(() => notify('화면 설정을 읽지 못했어요.'))
     if (epoch!==session || !state) return
     if (!linked() || authenticating) enterVault()
+    void checkReleases()
     void checkIncoming()
     void refresh()
   } catch {
@@ -472,6 +474,7 @@ async function start(password?:string) {
 }
 function hideApp() {
   qr.stop()
+  if (dialog('releasePrompt').open) dialog('releasePrompt').close('suspended')
   if (dialog('approval').open) { lastPrompt=''; close() }
   if (!lock) {
     if (dialog('vault').open || dialog('options').open) dismissDialog(true)
@@ -507,7 +510,7 @@ const mobileBack = ANDROID ? mobile.setup({
   refresh:()=>state?.link ? void refresh(true) : enterVault()
 }) : undefined
 Object.assign(window, {hideApp, back: () => {
-  if (dialog('approval').open) { close(); return true }
+  if (dialog('approval').open || dialog('releasePrompt').open) { close(); return true }
   if (mobileBack?.()) return true
   if (!activeDialog()) return false
   close()
@@ -518,6 +521,7 @@ document.addEventListener('visibilitychange', () => {
   else {
     if (state && authenticating && !activeDialog()) vaultScreen()
     tick()
+    if (state) void checkReleases()
     void checkIncoming()
     void refresh()
   }
@@ -525,6 +529,9 @@ document.addEventListener('visibilitychange', () => {
 window.setInterval(() => void refresh(), 4000)
 function clock() { if (!document.hidden) tick(); setTimeout(clock, 1010 - Date.now()%1000) }
 clock()
+const checkReleases=releaseUpdates(notify,()=>linked() && !authenticating && !identity &&
+  !connecting && !checkingIncoming && !drag.busy())
+setInterval(()=>{ if (state) void checkReleases() },3600_000)
 void start()
 
 function onAccount(id:string, action:()=>Promise<void>) {
