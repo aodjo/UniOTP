@@ -84,6 +84,7 @@ struct AccountListView: View {
                 }
             }
         }
+        .modifier(DeviceApprovalPrompt(enabled: !showingSettings && !showingAddSheet && !showingDeleteAlert && !showingSaveError))
     }
 
     private var accountList: some View {

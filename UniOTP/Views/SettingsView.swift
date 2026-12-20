@@ -94,6 +94,7 @@ struct SettingsView: View {
             .formStyle(.grouped)
             #endif
         }
+        .modifier(DeviceApprovalPrompt())
     }
     private var version: String {
         let rawVersion =
