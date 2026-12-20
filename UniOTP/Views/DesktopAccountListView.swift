@@ -83,7 +83,8 @@ struct DesktopAccountListView: View {
             .animation(.smooth(duration: 0.25), value: copier.copiedAccountID)
             .background(copyCommand)
         }
-        .modifier(DeviceApprovalPrompt(enabled: !showingAddSheet && !showingDeleteAlert && !showingSaveError))
+        .modifier(DeviceApprovalPrompt(enabled: !showingAddSheet && !showingDeleteAlert && !showingSaveError,
+                                       checkUpdates: true))
     }
 
     private var accountList: some View {

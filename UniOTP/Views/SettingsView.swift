@@ -77,7 +77,7 @@ struct SettingsView: View {
                     Text("연결된 기기에서 인증 코드가 자동으로 동기화돼요.")
                 }
                 Section("About") {
-                    LabeledContent("Version", value: version)
+                    ReleaseSettings()
                 }
             }
             .navigationTitle("Settings")
@@ -96,17 +96,7 @@ struct SettingsView: View {
         }
         .modifier(DeviceApprovalPrompt())
     }
-    private var version: String {
-        let rawVersion =
-            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            ?? "0"
-        let components = rawVersion.split(separator: ".").map(String.init)
-        let padded = components + Array(
-            repeating: "0",
-            count: max(0, 3 - components.count)
-        )
-        return padded.prefix(3).joined(separator: ".")
-    }
+
 }
 
 #Preview {

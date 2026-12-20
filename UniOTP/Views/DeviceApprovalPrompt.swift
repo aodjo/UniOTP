@@ -7,6 +7,9 @@ struct DeviceApprovalPrompt: ViewModifier {
     @Environment(\.appearsActive) private var keyWindow
     #endif
     var enabled = true
+    var checkUpdates = false
+    @State private var showingUpdate = false
+    @State private var checkedApproval = false
     private let vault = AccountVault.shared
     @State private var incoming: AccountLogin.Approval?
     @State private var failed = false
@@ -26,6 +29,7 @@ struct DeviceApprovalPrompt: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: watching) {
+                checkedApproval = false
                 guard watching else { incoming = nil; return }
                 while !Task.isCancelled {
                     do {
@@ -33,13 +37,14 @@ struct DeviceApprovalPrompt: ViewModifier {
                         try Task.checkCancellation()
                         if let incoming, incoming.id != request?.id {
                             self.incoming = nil
-                        } else if let request, incoming == nil, !failed, request.id != Self.dismissedID {
+                        } else if let request, incoming == nil, !failed, !showingUpdate, request.id != Self.dismissedID {
                             incoming = request
                         }
                     } catch {
                         if Task.isCancelled { return }
                         // Leave normal sync and its retry messages independent of approval polling.
                     }
+                    checkedApproval = true
                     do { try await Task.sleep(for: .seconds(5)) } catch { return }
                 }
             }
@@ -62,5 +67,8 @@ struct DeviceApprovalPrompt: ViewModifier {
             } message: {
                 Text("새 기기에서 다시 요청해 주세요.")
             }
+            .modifier(ReleasePrompt(check: checkUpdates && foreground,
+                                    canPresent: (!watching || checkedApproval) && incoming == nil && !failed,
+                                    showing: $showingUpdate))
     }
 }
