@@ -33,11 +33,13 @@ public final class MainActivity extends Activity {
     private static final ExecutorService NETWORK = Executors.newFixedThreadPool(2);
     private WebView web;
     private PermissionRequest camera;
+    private SharedPreferences preferences;
     private ValueCallback<Uri[]> picker;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        preferences = getSharedPreferences("appearance", MODE_PRIVATE);
         FrameLayout frame = new FrameLayout(this);
         web = new WebView(this);
         frame.addView(web);
@@ -160,6 +162,32 @@ public final class MainActivity extends Activity {
                         } catch (ActivityNotFoundException e) { respond(id,null,true); }
                         return;
                     }
+                    if ("preferences".equals(op)) {
+                        JSONObject settings = new JSONObject()
+                            .put("intro", preferences.getBoolean("intro", false))
+                            .put("clear", preferences.getBoolean("clear", true))
+                            .put("delay", preferences.getInt("delay", 30))
+                            .put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+                        respond(id, settings, false);
+                        return;
+                    }
+                    if ("appearance".equals(op)) {
+                        int delay = args.optInt("delay", 30);
+                        if (delay != 30 && delay != 60 && delay != 120) { respond(id,null,true); return; }
+                        preferences.edit().putBoolean("intro",args.getBoolean("intro"))
+                            .putBoolean("clear",args.getBoolean("clear")).putInt("delay",delay).apply();
+                        respond(id,true,false);
+                        return;
+                    }
+                    if ("pasteOTP".equals(op)) {
+                        ClipboardManager board = getSystemService(ClipboardManager.class);
+                        ClipData clip = hasWindowFocus() ? board.getPrimaryClip() : null;
+                        CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+                        String text = raw == null ? "" : raw.toString().trim();
+                        if (text.length() > 8192 || !text.regionMatches(true,0,"otpauth://totp/",0,15)) text = "";
+                        respond(id,text,false);
+                        return;
+                    }
                     if ("copy".equals(op)) {
                         copy(args.getString("text"));
                         respond(id, true, false);
@@ -200,10 +228,11 @@ public final class MainActivity extends Activity {
         flags.putBoolean("android.content.extra.IS_SENSITIVE", true);
         clip.getDescription().setExtras(flags);
         board.setPrimaryClip(clip);
+        if (!preferences.getBoolean("clear", true)) return;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             ClipDescription current = board.getPrimaryClipDescription();
             if (current != null && label.equals(current.getLabel())) board.clearPrimaryClip();
-        }, 30000);
+        }, preferences.getInt("delay", 30) * 1000L);
     }
 
     private SecretKey key(boolean create) throws Exception {

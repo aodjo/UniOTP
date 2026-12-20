@@ -3,9 +3,24 @@ export function reorder(list: HTMLElement, move: (from: number, to: number) => v
   let gesture: {
     pointer: number, row: HTMLElement, index:number, target:number, start:number, y:number,
     offset:number, top:number, pitch:number, held:boolean, pan:boolean, mouse:boolean,
-    velocity:number, time:number
+    velocity:number, time:number, startX:number, swipe:number, exit:boolean
   } | undefined
   let delay = 0, frame = 0, blockClick = false
+
+  let revealed:HTMLElement | undefined
+  function conceal() {
+    if (!revealed) return
+    revealed.style.transform = ''
+    revealed = undefined
+  }
+  if (ANDROID) {
+    document.addEventListener('pointerdown',e=>{
+      if (revealed && !revealed.parentElement?.contains(e.target as Node)) conceal()
+    },true)
+    list.addEventListener('click',e=>{
+      if ((e.target as Element).closest('.swipe,.more')) conceal()
+    })
+  }
 
   function paint() {
     const g = gesture
@@ -38,19 +53,35 @@ export function reorder(list: HTMLElement, move: (from: number, to: number) => v
     blockClick = false
     const button = (e.target as Element).closest<HTMLElement>('.code')
     if (!button) return
+    const exit = ANDROID && revealed === button
+    if (ANDROID) conceal()
+    if (exit) blockClick = true
     const row = button.parentElement!
     const index = Array.from(list.children).indexOf(row)
     const pitch = row.offsetHeight + parseFloat(getComputedStyle(row).marginBottom)
     const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top
-    gesture = {pointer:e.pointerId, row, index, target:index, start:e.clientY, y:e.clientY,
+    gesture = {pointer:e.pointerId, startX:e.clientX, swipe:0, exit, row, index, target:index, start:e.clientY, y:e.clientY,
       offset:top + list.scrollTop - pitch * index, top, pitch, held:false, pan:false,
       mouse:e.pointerType === 'mouse', velocity:0, time:e.timeStamp}
     button.setPointerCapture(e.pointerId)
-    if (!gesture.mouse) delay = window.setTimeout(lift, 300)
+    if (!exit && !gesture.mouse) delay = window.setTimeout(lift, 300)
   })
   list.addEventListener('pointermove', e => {
     const g = gesture
     if (!g || g.pointer !== e.pointerId) return
+    if (ANDROID && !g.held && !g.pan && !g.exit) {
+      const dx=e.clientX-g.startX
+      if (g.swipe || (Math.abs(dx)>9 && Math.abs(dx)>Math.abs(e.clientY-g.start))) {
+        clearTimeout(delay)
+        blockClick=true
+        g.swipe=dx || 0.01
+        g.row.classList.add('swiping')
+        const button = g.row.querySelector<HTMLElement>('.code')!
+        const shift = Math.max(-156,Math.min(78,dx))
+        button.style.transform = 'translateX(' + shift + 'px)'
+        return
+      }
+    }
     if (!g.held && !g.pan && Math.abs(e.clientY-g.start) > (g.mouse ? 4 : 8)) {
       clearTimeout(delay)
       if (g.mouse) lift()
@@ -71,6 +102,15 @@ export function reorder(list: HTMLElement, move: (from: number, to: number) => v
     clearTimeout(delay)
     cancelAnimationFrame(frame)
     gesture = undefined
+    if (ANDROID && g.swipe) {
+      g.row.classList.remove('swiping')
+      const code=g.row.querySelector<HTMLElement>('.code')!
+      const full=commit && -g.swipe>g.row.offsetWidth*.72
+      const x=commit && !full && Math.abs(g.swipe)>36 ? (g.swipe>0 ? 78 : -156) : 0
+      code.style.transform=x ? 'translateX('+x+'px)' : ''
+      if (x) revealed=code
+      if (full) g.row.querySelector<HTMLButtonElement>('.right')!.click()
+    }
     g.row.classList.remove('lift')
     for (const row of list.children) (row as HTMLElement).style.transform = ''
     if (commit && g.held && g.index !== g.target) move(g.index, g.target)
@@ -94,8 +134,8 @@ export function reorder(list: HTMLElement, move: (from: number, to: number) => v
   list.addEventListener('pointerup', e => { if (gesture?.pointer === e.pointerId) finish(true) })
   list.addEventListener('lostpointercapture', e => { if (gesture?.pointer === e.pointerId) finish(false) })
   list.addEventListener('pointercancel', () => finish(false))
-  window.addEventListener('blur', () => finish(false))
+  window.addEventListener('blur', () => {finish(false);conceal()})
   window.addEventListener('keydown', e => { if (e.key === 'Escape') finish(false) })
   list.addEventListener('contextmenu', e => e.preventDefault())
-  return {busy: () => !!gesture, cancel:() => finish(false)}
+  return {busy: () => !!gesture, cancel:() => {finish(false);conceal()}}
 }

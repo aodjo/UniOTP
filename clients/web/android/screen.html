@@ -1,0 +1,142 @@
+  <main id="app" hidden>
+    <header id="nav">
+      <button id="settings" aria-label="설정"><i data-lucide="settings"></i></button>
+      <h1 id="appTitle">UniOTP</h1>
+      <button id="refresh" aria-label="보관함"><i data-lucide="refresh-cw"></i></button>
+      <button id="add" aria-label="계정 추가"><i data-lucide="plus"></i></button>
+    </header>
+    <div id="list" aria-label="인증 코드"></div>
+    <section id="empty">
+      <svg viewBox="0 0 56 60" class="shield" aria-hidden="true">
+        <path d="M28 4 49 11v17c0 14-12 22-21 27C19 50 7 42 7 28V11Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="4"/>
+        <path d="M22 27v-5a6 6 0 0 1 12 0v5" fill="none" stroke="currentColor" stroke-width="3"/>
+        <rect x="18" y="26" width="20" height="14" rx="3" fill="currentColor"/>
+      </svg>
+      <h2>계정 없음</h2>
+      <p>첫 번째 계정을 추가하여 인증 코드 생성을 시작하세요.</p>
+      <button class="primary" id="start"><i data-lucide="plus"></i>계정 추가</button>
+    </section>
+  </main>
+  <section id="gate">
+    <i data-lucide="lock-keyhole"></i>
+    <h2>UniOTP 잠김</h2>
+    <p id="notice" role="status">보관함 여는 중…</p>
+    <form id="unlock" hidden autocomplete="off">
+      <input type="password" id="password" placeholder="앱 비밀번호" required>
+      <button class="primary">잠금 해제</button>
+    </form>
+    <button id="retry" hidden>다시 열기</button>
+  </section>
+  <dialog id="editor" class="scan">
+    <section id="finder">
+      <video id="preview" playsinline muted hidden></video>
+      <header><button data-close aria-label="취소"><i data-lucide="x"></i></button>
+        <h2>QR 코드 스캔</h2>
+        <button id="gallery" aria-label="QR 코드 이미지 열기"><i data-lucide="image"></i></button>
+        <input type="file" id="photo" accept="image/*" hidden>
+      </header>
+      <div class="reticle" aria-hidden="true"></div>
+      <div id="unavailable" hidden>
+        <i data-lucide="camera"></i>
+        <h2>카메라 접근 권한 필요</h2>
+        <p>QR 코드를 스캔하려면 설정에서 카메라 접근을 허용해주세요.</p>
+        <button id="retryCamera">다시 시도</button>
+      </div>
+      <button id="manualButton"><i data-lucide="keyboard"></i>직접 입력</button>
+    </section>
+    <form id="new" autocomplete="off">
+      <header>
+        <button type="button" id="scanBack" aria-label="뒤로"><i data-lucide="chevron-left"></i></button>
+        <h2>계정 추가</h2>
+        <button type="submit" id="saveAccount" class="primary" aria-label="저장"><i data-lucide="check"></i></button>
+      </header>
+      <div id="manual">
+        <h3>계정</h3>
+        <div class="group">
+          <input id="issuer" maxlength="128" placeholder="발급자 (예: GitHub)" aria-label="발급자">
+          <input id="account" maxlength="256" placeholder="계정명 (예: you@example.com)" aria-label="계정명" autocapitalize="off">
+        </div>
+      </div>
+      <h3>비밀 키</h3>
+      <div class="group">
+        <input id="secret" type="password" required maxlength="8192" placeholder="Base32 비밀 키" spellcheck="false" aria-label="비밀 키 또는 otpauth 주소">
+      </div>
+      <p id="keyHint">비밀 키는 2단계 인증을 설정할 때 서비스에서 제공하는 Base32 문자열입니다.</p>
+      <p id="decoded" hidden></p>
+      <section id="advanced">
+        <h3>고급 설정</h3>
+        <div class="group">
+          <label>알고리즘<select id="algorithm"><option>SHA1</option><option>SHA256</option><option>SHA512</option></select></label>
+          <div class="stepper"><label for="digits">자릿수</label><input id="digits" type="number" value="6" min="1" max="9" required>
+            <div><button type="button" aria-label="자릿수 줄이기">−</button><button type="button" aria-label="자릿수 늘리기">+</button></div></div>
+          <div class="stepper"><label for="period">주기</label><input id="period" type="number" min="1" max="86400" value="30" required>초
+            <div><button type="button" aria-label="주기 줄이기">−</button><button type="button" aria-label="주기 늘리기">+</button></div></div>
+        </div>
+      </section>
+      <div class="group links">
+        <button id="paste" type="button"><i data-lucide="clipboard-paste"></i>otpauth:// 링크 붙여넣기</button>
+        <button id="camera" type="button"><i data-lucide="scan-qr-code"></i>QR 코드 스캔</button>
+        <button id="openPhoto" type="button"><i data-lucide="image"></i>QR 코드 이미지 열기</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="options">
+    <header><h2>설정</h2><button class="primary" data-close aria-label="완료"><i data-lucide="check"></i></button></header>
+    <h3>보안</h3>
+    <div class="group">
+      <button id="protectToggle"><i data-lucide="shield"></i>인증 잠금 사용<span class="toggle" aria-hidden="true"></span></button>
+      <label><i data-lucide="clipboard"></i>클립보드 자동 삭제<input type="checkbox" id="clear" class="toggle" checked></label>
+      <label id="delayRow">삭제 시간<select id="delay"><option value="30">30초</option><option value="60">1분</option><option value="120">2분</option></select></label>
+    </div>
+    <p>앱 비밀번호로 인증합니다. 클립보드는 복사한 내용이 바뀌지 않고 앱에서 접근할 수 있는 경우에만 삭제됩니다.</p>
+    <section id="passPanel" hidden>
+      <form id="protect" autocomplete="off" class="group links">
+        <input type="password" id="current" placeholder="현재 비밀번호" hidden>
+        <input type="password" id="pass" placeholder="새 비밀번호 (8자 이상)" minlength="8" required>
+        <input type="password" id="confirmPass" placeholder="새 비밀번호 확인" required>
+        <button type="submit">비밀번호 설정</button>
+        <button id="removePass" type="button" class="danger" hidden>비밀번호 제거</button>
+      </form>
+      <p>앱에서 나가면 잠깁니다. 비밀번호를 잊으면 기기에서 복구할 수 없습니다.</p>
+    </section>
+    <div class="group links"><button id="lock" hidden><i data-lucide="lock-keyhole"></i>지금 잠그기</button></div>
+    <h3>동기화</h3>
+    <div class="group">
+      <button id="vaultButton"><i data-lucide="user-round-key"></i>UniOTP 보관함<i data-lucide="chevron-right"></i></button>
+      <button id="status"><span></span></button>
+    </div>
+    <h3>정보</h3>
+    <div class="group">
+      <div class="about">버전<span id="version">1.0</span></div>
+      <button id="guide">UniOTP 사용 방법<i data-lucide="chevron-right"></i></button>
+    </div>
+  </dialog>
+  <dialog id="intro">
+    <section id="slides" aria-live="polite">
+      <div class="introCopy"><h2></h2><p></p></div>
+      <div class="handset" aria-hidden="true">
+        <div class="display">
+          <div class="demoAccounts">
+            <div class="demoTools"><i data-lucide="settings"></i><i data-lucide="plus"></i></div>
+            <b>UniOTP</b>
+            <div class="demoRows">
+              <div><em>P</em><span>Parsec<small>me@junx.dev</small><b>794 475</b></span><strong>22</strong></div>
+              <div><em>M</em><span>Microsoft<small>work@example.com</small><b>376 521</b></span><strong>14</strong></div>
+            </div>
+            <div class="demoEmpty"><i data-lucide="shield"></i><b>계정 없음</b>첫 번째 계정을 추가하여 인증 코드 생성을 시작하세요.</div>
+          </div>
+          <div class="demoSettings">
+            <b>설정</b>
+            <small>보안</small>
+            <div><span>인증 잠금 사용</span><span>클립보드 자동 삭제</span><span>삭제 시간 <em>30초</em></span></div>
+            <small>동기화</small>
+            <div><span>UniOTP 보관함 <em>›</em></span></div>
+            <small>정보</small>
+            <div><span>버전 <em>1.0</em></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div id="pages"><button aria-label="1/4"></button><button aria-label="2/4"></button><button aria-label="3/4"></button><button aria-label="4/4"></button></div>
+    <button id="next" class="primary">다음</button>
+  </dialog>

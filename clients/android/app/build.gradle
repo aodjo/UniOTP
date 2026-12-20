@@ -21,7 +21,7 @@ android {
         }
     }
     sourceSets {
-        main.assets.srcDir '../../dist/web'
+        main.assets.srcDir '../../dist/android'
         main.res.srcDir '../../dist/res'
     }
     compileOptions {

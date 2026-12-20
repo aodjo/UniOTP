@@ -10,75 +10,7 @@
   <script defer src="main.js"></script>
 </head>
 <body>
-  <main id="app" hidden>
-    <header>
-      <div class="title"><img src="icon.png" alt=""><h1>UniOTP</h1></div>
-      <button id="lock" hidden aria-label="잠그기" title="잠그기"><i data-lucide="lock-keyhole"></i></button>
-      <button id="settings" aria-label="설정" title="설정"><i data-lucide="settings"></i></button>
-      <button id="add" class="primary square" aria-label="계정 추가" title="계정 추가"><i data-lucide="plus"></i></button>
-    </header>
-    <div id="tools">
-      <strong id="count">인증 코드</strong>
-      <button id="status"><i data-lucide="cloud"></i><span></span></button>
-    </div>
-    <div id="list"></div>
-    <section id="empty">
-      <div class="mark"><i data-lucide="scan-qr-code"></i></div>
-      <h2>첫 계정을 추가하세요</h2>
-      <p>QR 코드를 스캔하거나 서비스에서 발급한<br>비밀 키를 입력하면 인증 코드가 표시돼요.</p>
-      <button class="primary" id="start"><i data-lucide="plus"></i>계정 추가</button>
-      <button id="connect" class="text">기존 보관함 연결</button>
-    </section>
-  </main>
-  <section id="gate">
-    <img src="icon.png" alt=""><h2>UniOTP</h2>
-    <p id="notice" role="status">보관함 여는 중…</p>
-    <form id="unlock" hidden autocomplete="off">
-      <input type="password" id="password" placeholder="앱 비밀번호" required>
-      <button class="primary">잠금 해제</button>
-    </form>
-    <button id="retry" hidden>다시 열기</button>
-  </section>
-  <dialog id="editor">
-    <header><h2>계정 추가</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
-    <div class="pair">
-      <button id="camera"><i data-lucide="scan-line"></i>QR 스캔</button>
-      <button id="gallery"><i data-lucide="image"></i>이미지 열기</button>
-      <input type="file" id="photo" accept="image/*" hidden>
-    </div>
-    <video id="preview" playsinline muted hidden></video>
-    <form id="new" autocomplete="off">
-      <label>비밀 키 또는 otpauth 주소<input id="secret" type="password" required maxlength="8192" placeholder="Base32 키 또는 otpauth://…" spellcheck="false"></label>
-      <div id="manual">
-        <label>서비스 이름<input id="issuer" maxlength="128" placeholder="GitHub"></label>
-        <label>계정 이름<input id="account" maxlength="256" placeholder="이메일 또는 사용자 이름"></label>
-        <details><summary>고급 설정</summary>
-          <div class="pair">
-            <label>알고리즘<select id="algorithm"><option>SHA1</option><option>SHA256</option><option>SHA512</option></select></label>
-            <label>자릿수<input id="digits" type="number" value="6" min="1" max="9" required></label>
-            <label>주기(초)<input id="period" type="number" min="1" max="86400" value="30" required></label>
-          </div>
-        </details>
-      </div>
-      <p id="decoded" hidden></p>
-      <button class="primary">추가하기</button>
-    </form>
-  </dialog>
-  <dialog id="options">
-    <header><h2>설정</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
-    <h3>기기 간 동기화</h3>
-    <button id="vaultButton" class="wide"><i data-lucide="cloud"></i>UniOTP 보관함<i data-lucide="chevron-right"></i></button>
-    <h3>보안</h3>
-    <p>앱 비밀번호를 설정하면 창을 최소화하거나 앱을 벗어날 때 잠겨요. 비밀번호를 잊으면 기기에서 복구할 수 없어요.</p>
-    <form id="protect" autocomplete="off">
-      <input type="password" id="current" placeholder="현재 비밀번호" hidden>
-      <input type="password" id="pass" placeholder="새 비밀번호 (8자 이상)" minlength="8" required>
-      <input type="password" id="confirmPass" placeholder="새 비밀번호 확인" required>
-      <button class="primary">비밀번호 설정</button>
-    </form>
-    <button id="removePass" class="text" hidden>비밀번호 제거</button>
-    <p class="note">복사된 코드는 앱이 실행 중이고 클립보드에 접근할 수 있을 때 30초 후 지워요.</p>
-  </dialog>
+  <!-- platform -->
   <dialog id="vault">
     <header><h2>UniOTP 보관함</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
     <p id="syncText"></p>

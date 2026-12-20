@@ -1,5 +1,6 @@
 import {createIcons, Settings, Plus, LockKeyhole, Cloud, ScanQrCode, ScanLine, Image,
   ChevronRight, X, RefreshCw, Eye, ArrowUp, ArrowDown, Ellipsis} from 'lucide'
+import * as mobile from './android/screen'
 import * as apple from './apple'
 import {native} from './bridge'
 import {makeAccount, totp, type Account} from './otp'
@@ -8,7 +9,7 @@ import {scanner} from './qr'
 import {load, persist, passwordLock, sync, create, join, merge, recoveryKey, createApple, type Identity, type Lock, type State} from './vault'
 
 createIcons({icons:{Settings,Plus,LockKeyhole,Cloud,ScanQrCode,ScanLine,Image,ChevronRight,
-  X,RefreshCw,Eye,ArrowUp,ArrowDown,Ellipsis}, inTemplates:true})
+  X,RefreshCw,Eye,ArrowUp,ArrowDown,Ellipsis,...(ANDROID ? mobile.icons : {})}, inTemplates:true})
 
 const el = (id:string) => document.getElementById(id)!
 const input = (id:string) => el(id) as HTMLInputElement
@@ -22,10 +23,11 @@ const toast = el('toast')
 let toastTimer = 0
 function notify(message:string) {
   (activeDialog() || document.body).append(toast)
+  if (ANDROID) toast.classList.toggle('copied',message==='복사됨')
   toast.textContent = message
   toast.hidden = false
   clearTimeout(toastTimer)
-  toastTimer = window.setTimeout(() => toast.hidden = true, 2700)
+  toastTimer = window.setTimeout(() => toast.hidden = true, ANDROID ? 1600 : 2700)
 }
 function describe(error:unknown) {
   return error instanceof Error && /[가-힣]/.test(error.message) ? error.message : '작업을 완료하지 못했어요. 입력과 연결을 확인해 주세요.'
@@ -59,11 +61,14 @@ function close() {
 function open(id:string) {
   close()
   dialog(id).showModal()
+  if (ANDROID) dialog(id).scrollTop = 0
 }
 for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('cancel', e => { e.preventDefault(); close() })
 }
-document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close))
+document.querySelectorAll('[data-close]').forEach(b => {
+  if (!ANDROID || !b.closest('#vault')) b.addEventListener('click', close)
+})
 function confirmChange(title:string, detail:string, action:()=>void) {
   open('confirm')
   el('question').textContent = title
@@ -75,7 +80,7 @@ function submit(id:string, action:()=>Promise<void>) {
   const form = el(id) as HTMLFormElement
   form.onsubmit = async e => {
     e.preventDefault()
-    const button = form.querySelector('button')!
+    const button = form.querySelector<HTMLButtonElement>('button[type=submit],button:not([type])')!
     if (button.disabled) return
     button.disabled = true
     try { await action() } catch (e) { notify(describe(e)) }
@@ -102,10 +107,12 @@ function status() {
   const link = state.link
   const text = connecting ? '연결 중' : !link ? '이 기기에 저장' : syncError ? '동기화 대기' :
     link.dirty ? '변경 사항 저장 중' : '동기화 켜짐'
-  el('status').querySelector('span')!.textContent = text
+  el('status').querySelector('span')!.textContent = ANDROID && link?.apple && !link.dirty && !syncError
+    ? 'Apple 계정 연결됨' : text
   el('status').classList.toggle('bad', !!syncError)
   el('syncText').textContent = syncError || (link ? '연결됨 · 보관함 버전 ' + link.revision : text)
-  show('connect', !link)
+  if (ANDROID) mobile.status(!!link?.apple,!state.doc.accounts.length,!!syncError,syncing)
+  else show('connect', !link)
   show('apple', !link || !!link.apple)
   show('appleCode', !!proof)
   show('pending', !!link?.apple)
@@ -184,8 +191,9 @@ for (const [id, step] of [['up',-1],['down',1]] as const) {
     if (index >= 0) void move(index,index+step)
   }
 }
-el('delete').onclick = () => {
-  const account = state!.doc.accounts.find(a => a.id === selected)
+el('delete').onclick = () => promptDelete(selected)
+function promptDelete(id:string) {
+  const account = state!.doc.accounts.find(a => a.id === id)
   if (!account) {close(); return}
   confirmChange('계정을 삭제할까요?', label(account) + ' 계정의 인증 코드는 복구할 수 없어요.', () => {
     if (!state?.doc.accounts.some(a => a.id === account.id)) return
@@ -194,7 +202,7 @@ el('delete').onclick = () => {
 }
 
 async function copy(text:string) {
-  try { await native('copy', {text}); notify('클립보드에 복사했어요.') }
+  try { await native('copy', {text}); notify(ANDROID ? '복사됨' : '클립보드에 복사했어요.') }
   catch (e) {notify(describe(e))}
 }
 function render() {
@@ -206,7 +214,7 @@ function render() {
   show('lock',!!lock)
   show('empty',accounts.length === 0)
   show('list',accounts.length > 0)
-  el('count').textContent = '인증 코드' + (accounts.length ? '  ' + accounts.length : '')
+  if (!ANDROID) el('count').textContent = '인증 코드' + (accounts.length ? '  ' + accounts.length : '')
   const rows = accounts.map(a => {
     const template = el('row') as HTMLTemplateElement
     const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement
@@ -218,6 +226,7 @@ function render() {
       try { await copy(await totp(a,now())) } catch { notify('코드를 만들지 못했어요.') }
     }
     row.querySelector<HTMLButtonElement>('.more')!.onclick = () => options(a)
+    if (ANDROID) mobile.decorateRow(row,()=>promptDelete(a.id))
     return row
   })
   list.replaceChildren(...rows)
@@ -230,7 +239,8 @@ function tick() {
     const row = list.children[i] as HTMLElement
     const remaining = a.period - seconds % a.period
     row.classList.toggle('urgent',remaining <= 5)
-    row.style.setProperty('--progress', (remaining/a.period*100)+'%')
+    if (ANDROID) mobile.ring(row,remaining,a.period)
+    else row.style.setProperty('--progress', (remaining/a.period*100)+'%')
     row.querySelector('.ring span')!.textContent = String(remaining)
     const counter = String(Math.floor(seconds/a.period))
     if (row.dataset.counter === counter) return
@@ -253,6 +263,10 @@ function updateLabel() {
   show('manual', !uri)
   show('decoded',uri)
   input('digits').disabled = input('period').disabled = uri
+  if (ANDROID) {
+    const ready = !!value('secret') && (uri || !!(value('issuer') || value('account')))
+    mobile.updateEditor(uri, ready)
+  }
   if (uri) {
     try {
       const a = parse()
@@ -261,11 +275,12 @@ function updateLabel() {
   }
 }
 const qr = scanner(el('preview') as HTMLVideoElement, data => {
+  if (ANDROID) mobile.manual()
   if (!/^otpauth:\/\/totp\//i.test(data)) {notify('시간 기반 OTP용 QR 코드가 아니에요.'); return}
   input('secret').value = data
   updateLabel()
 },notify)
-input('secret').oninput = updateLabel
+if (!ANDROID) input('secret').oninput = updateLabel
 el('camera').onclick = qr.camera
 el('gallery').onclick = () => { qr.stop(); input('photo').click() }
 input('photo').onchange = () => {
@@ -290,7 +305,8 @@ function vaultScreen() {
   show('copyKey',false)
   status()
 }
-el('status').onclick = el('connect').onclick = el('vaultButton').onclick = vaultScreen
+el('status').onclick = el('vaultButton').onclick = vaultScreen
+if (!ANDROID) el('connect').onclick = vaultScreen
 el('syncNow').onclick = () => refresh(true)
 async function connect(kind:'create'|'join'|'resume') {
   if (!state || state.link || connecting || saving) return
@@ -342,6 +358,7 @@ el('disconnect').onclick = () => confirmChange('동기화를 해제할까요?',
   })
 
 el('settings').onclick = () => {
+  if (ANDROID) mobile.options(!!lock)
   open('options')
   show('current', !!lock)
   show('removePass', !!lock)
@@ -380,6 +397,8 @@ async function start(password?:string) {
     state = loaded.state
     lock = loaded.lock
     render()
+    if (ANDROID) void mobile.launch(!lock && !state.link && !state.doc.accounts.length && !state.pendingKey && !proof)
+      .catch(() => notify('화면 설정을 읽지 못했어요.'))
     if (proof) vaultScreen()
     void refresh()
   } catch {
@@ -419,7 +438,12 @@ submit('unlock', async () => {
 })
 el('retry').onclick = () => location.reload()
 el('lock').onclick = hideApp
+const mobileBack = ANDROID ? mobile.setup({
+  open,close,notify,stop:qr.stop,camera:qr.camera,update:updateLabel,
+  refresh:()=>state?.link ? void refresh(true) : vaultScreen()
+}) : undefined
 Object.assign(window, {hideApp, back: () => {
+  if (mobileBack?.()) return true
   if (!activeDialog()) return false
   close()
   return true
