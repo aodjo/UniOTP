@@ -90,6 +90,35 @@ struct AccountListView: View {
     }
 
     private var accountList: some View {
+        accountRows
+            .alert(
+                "Delete Account",
+                isPresented: $showingDeleteAlert,
+                presenting: accountToDelete
+            ) { account in
+                Button("Delete", role: .destructive) {
+                    deleteAccount(account)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { account in
+                Text("Are you sure you want to delete the account for \(account.displayName)?")
+            }
+    }
+
+    private var accountRows: some View {
+        #if os(iOS)
+        let rows = accounts
+        return MobileAccountRows(
+            rows: rows,
+            canReorder: rows.count > 1 && rows.allSatisfy { $0.modelContext === modelContext },
+            copy: copy,
+            delete: { account in
+                accountToDelete = account
+                showingDeleteAlert = true
+            },
+            saveOrder: saveOrder
+        )
+        #else
         List {
             ForEach(accounts) { account in
                 AccountRowView(account: account) { code in
@@ -122,22 +151,8 @@ struct AccountListView: View {
             .onDelete(perform: promptDelete)
             .onMove(perform: moveAccounts)
         }
-        #if os(iOS)
-        .listStyle(.insetGrouped)
-        #endif
         .animation(.smooth(duration: 0.35), value: accounts.map(\.persistentModelID))
-        .alert(
-            "Delete Account",
-            isPresented: $showingDeleteAlert,
-            presenting: accountToDelete
-        ) { account in
-            Button("Delete", role: .destructive) {
-                deleteAccount(account)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { account in
-            Text("Are you sure you want to delete the account for \(account.displayName)?")
-        }
+        #endif
     }
 
     private var emptyState: some View {
@@ -193,14 +208,6 @@ struct AccountListView: View {
         }
     }
 
-    private func promptDelete(at offsets: IndexSet) {
-        let accounts = self.accounts
-        guard let index = offsets.first, accounts.indices.contains(index),
-              accounts[index].modelContext != nil else { return }
-        accountToDelete = accounts[index]
-        showingDeleteAlert = true
-    }
-
     private func deleteAccount(_ account: OTPAccount) {
         guard account.modelContext === modelContext else { return }
         let id = account.secretID
@@ -214,12 +221,21 @@ struct AccountListView: View {
         }
     }
 
+    #if !os(iOS)
+    private func promptDelete(at offsets: IndexSet) {
+        let accounts = self.accounts
+        guard let index = offsets.first, accounts.indices.contains(index),
+              accounts[index].modelContext != nil else { return }
+        accountToDelete = accounts[index]
+        showingDeleteAlert = true
+    }
+
     private func moveAccounts(from source: IndexSet, to destination: Int) {
         var reordered = accounts
         guard source.allSatisfy({ reordered.indices.contains($0) }),
               (0...reordered.count).contains(destination) else { return }
         reordered.move(fromOffsets: source, toOffset: destination)
-        updateSortIndexes(for: reordered)
+        _ = saveOrder(accounts, reordered)
     }
 
     private func reorderAccount(withID draggedID: String, relativeTo target: OTPAccount) -> Bool {
@@ -233,12 +249,14 @@ struct AccountListView: View {
         var reordered = accounts
         let destination = targetIndex > sourceIndex ? targetIndex + 1 : targetIndex
         reordered.move(fromOffsets: IndexSet(integer: sourceIndex), toOffset: destination)
-        return updateSortIndexes(for: reordered)
+        return saveOrder(accounts, reordered)
     }
+    #endif
 
-    @discardableResult
-    private func updateSortIndexes(for reordered: [OTPAccount]) -> Bool {
-        guard reordered.allSatisfy({ $0.modelContext === modelContext }) else { return false }
+    private func saveOrder(_ original: [OTPAccount], _ reordered: [OTPAccount]) -> Bool {
+        // Do not overwrite a remote change that arrived while the row was lifted.
+        guard accounts.map(\.persistentModelID) == original.map(\.persistentModelID),
+              reordered.allSatisfy({ $0.modelContext === modelContext }) else { return false }
         do {
             try OTPAccount.saveOrder(reordered, in: modelContext)
             updates.reorderedLocally(reordered)
