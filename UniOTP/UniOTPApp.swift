@@ -76,16 +76,19 @@ struct UniOTPApp: App {
         .commands { desktopCommands }
 
         Settings {
-            Group {
+            VStack(spacing: 0) {
                 if isLockedOut {
                     LockScreenView(isUnlocked: $isUnlocked)
-                        .frame(width:420,height:420)
                 } else {
                     SettingsView()
                 }
             }
+            .frame(width: 420)
+            .frame(minHeight: 340, idealHeight: 580, maxHeight: .infinity)
             .modelContainer(sharedModelContainer)
         }
+        .windowResizability(.contentSize)
+        .defaultSize(width: 420, height: 580)
 
         MenuBarExtra(
             "UniOTP",

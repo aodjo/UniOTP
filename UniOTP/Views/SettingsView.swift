@@ -128,7 +128,6 @@ struct SettingsView: View {
             }
             #elseif os(macOS)
             .formStyle(.grouped)
-            .frame(width: 420, height: 420)
             #endif
         }
     }
