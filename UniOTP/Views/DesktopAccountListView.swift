@@ -26,8 +26,6 @@ struct DesktopAccountListView: View {
     @State private var accountToDelete: OTPAccount?
     @State private var showingDeleteAlert = false
     @State private var showingSaveError = false
-    @State private var targetID: String?
-    @State private var draggingID: String?
 
     private var selectedAccount: OTPAccount? {
         accounts.first { $0.persistentModelID == selection }
@@ -91,58 +89,33 @@ struct DesktopAccountListView: View {
 
     private var accountList: some View {
         let rows = accounts
-        return List(selection: $selection) {
-            ForEach(rows) { account in
-                AccountRowView(
-                    account: account,
-                    isCopied: copier.isCopied(account),
-                    isOnSelectionFill: selection == account.persistentModelID
-                ) { code in
-                    copier.copy(code, for: account)
+        return DesktopAccountRows(
+            rows: rows,
+            selection: $selection,
+            canReorder: rows.count > 1 && rows.allSatisfy { $0.modelContext === modelContext },
+            move: reorderAccount
+        ) { account in
+            AccountRowView(
+                account: account,
+                isCopied: copier.isCopied(account),
+                isOnSelectionFill: selection == account.persistentModelID
+            ) { code in
+                selection = account.persistentModelID
+                copier.copy(code, for: account)
+            }
+            .contextMenu {
+                Button {
+                    copier.copy(account.code(), for: account)
+                } label: {
+                    Label("Copy Code", systemImage: "doc.on.doc")
                 }
-                .tag(account.persistentModelID)
-                .modifier(AccountDragSource(account: account))
-                .onDragSessionUpdated { session in
-                    switch session.phase {
-                    case .initial, .active: draggingID = account.secretID
-                    case .ended, .dataTransferCompleted:
-                        draggingID = nil
-                        targetID = nil
-                    default: break
-                    }
+                Divider()
+                Button(role: .destructive) {
+                    promptDelete(account)
+                } label: {
+                    Label("Delete", systemImage: "trash")
                 }
-                .dropDestination(for: String.self, action: { ids, _ in
-                    guard let id = ids.first else { return false }
-                    return reorderAccount(withID: id, relativeTo: account)
-                }, isTargeted: { isTarget in
-                    if isTarget { targetID = account.secretID }
-                    else if targetID == account.secretID { targetID = nil }
-                })
-                .overlay {
-                    if targetID == account.secretID,
-                       let source = rows.firstIndex(where: { $0.secretID == draggingID }),
-                       let index = rows.firstIndex(where: { $0 === account }), index != source {
-                        Capsule().fill(Color.accentColor)
-                            .frame(height: 3)
-                            .frame(maxHeight: .infinity, alignment: index > source ? .bottom : .top)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: targetID)
-                .contextMenu {
-                    Button {
-                        copier.copy(account.code(), for: account)
-                    } label: {
-                        Label("Copy Code", systemImage: "doc.on.doc")
-                    }
-                    Divider()
-                    Button(role: .destructive) {
-                        promptDelete(account)
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                    .disabled(account.modelContext == nil)
-                }
+                .disabled(account.modelContext == nil)
             }
         }
         .onDeleteCommand {
@@ -224,52 +197,21 @@ struct DesktopAccountListView: View {
         }
     }
 
-    private func reorderAccount(withID id: String, relativeTo target: OTPAccount) -> Bool {
+    private func reorderAccount(_ original: [PersistentIdentifier], from source: Int, to destination: Int) {
         // A CloudKit update may have reordered the rows during the drag.
         var reordered = accounts
-        guard reordered.allSatisfy({ $0.modelContext === modelContext }),
-              let source = reordered.firstIndex(where: { $0.secretID == id }),
-              let destination = reordered.firstIndex(where: { $0.secretID == target.secretID }),
-              source != destination else { return false }
+        guard reordered.map(\.persistentModelID) == original,
+              reordered.allSatisfy({ $0.modelContext === modelContext }),
+              source != destination else { return }
 
         reordered.move(fromOffsets: IndexSet(integer: source),
                        toOffset: destination > source ? destination + 1 : destination)
         do {
             try OTPAccount.saveOrder(reordered, in: modelContext)
             updates.reorderedLocally(reordered)
-            return true
         } catch {
             showingSaveError = true
-            return false
         }
-    }
-}
-
-private struct AccountDragSource: ViewModifier {
-    let account: OTPAccount
-    @State private var rowSize: CGSize = .zero
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { rowSize = $0 }
-            .draggable(account.secretID) {
-                AccountRowView(account: account) { _ in }
-                    .frame(width: rowSize.width, height: rowSize.height)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 3)
-                    .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 13))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 13)
-                            .strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
-                    }
-                    .compositingGroup()
-                    .shadow(color: .black.opacity(0.2), radius: 7, y: 3)
-                    .padding(10)
-            }
-            .dragConfiguration(.init(
-                operationsWithinApp: .init(allowMove: true),
-                operationsOutsideApp: .init(allowCopy: false)
-            ))
     }
 }
 
