@@ -20,3 +20,4 @@ p{font-size:14px;color:var(--muted);word-break:keep-all}
 #message:empty{display:none}
 strong{display:block;font:700 30px monospace;letter-spacing:.15em;text-align:center;margin:24px 0}
 @media(max-width:400px){body{padding:0;background:var(--paper)}main{padding:24px;box-shadow:none}}
+#passwordMismatch { color:light-dark(#b42318,#ff938a); font-size:13px; margin:6px 0 0 }

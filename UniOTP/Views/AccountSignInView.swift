@@ -17,6 +17,8 @@ struct AccountSignInView<Heading: View>: View {
     @State private var mode = AccountAuth.Mode.login
     @State private var email = ""
     @State private var password = ""
+    @State private var confirmation = ""
+    @State private var checkedConfirmation = false
     @State private var code = ""
     @State private var proof = ""
     @State private var destination = ""
@@ -25,11 +27,13 @@ struct AccountSignInView<Heading: View>: View {
     @State private var operation: Task<Void,Never>?
     #if os(macOS)
     @State private var passwordFocusRequest = 0
+    @State private var confirmationFocusRequest = 0
     #endif
     @FocusState private var focus: Field?
-    private enum Field { case email, code, password }
+    private enum Field { case email, code, password, confirmation }
     private var address: String { email.trimmingCharacters(in:.whitespacesAndNewlines).lowercased() }
     private var verifying: Bool { mode != .login }
+    private var passwordsMatch: Bool { password.utf8.elementsEqual(confirmation.utf8) }
     private var sent: Bool { !proof.isEmpty && destination == address }
 
     var body: some View {
@@ -61,17 +65,33 @@ struct AccountSignInView<Heading: View>: View {
             LabeledContent(verifying ? "새 비밀번호" : "비밀번호") {
                 MacPasswordField(text:$password, label:verifying ? "새 비밀번호" : "비밀번호",
                                  prompt:verifying ? "12자 이상" : "",
-                                 focusRequest:passwordFocusRequest, submit:submit)
+                                 focusRequest:passwordFocusRequest, submit:advancePassword)
                     .fixedSize(horizontal:false, vertical:true)
                     .frame(minWidth:120, maxWidth:.infinity, alignment:.trailing)
                     .privacySensitive()
+            }
+            if verifying {
+                LabeledContent("새 비밀번호 확인") {
+                    MacPasswordField(text:$confirmation, label:"새 비밀번호 확인", prompt:"",
+                                     focusRequest:confirmationFocusRequest, submit:submit)
+                        .fixedSize(horizontal:false, vertical:true)
+                        .frame(minWidth:120, maxWidth:.infinity, alignment:.trailing)
+                        .privacySensitive()
+                }
             }
             #else
             SecureField(verifying ? "새 비밀번호 (12자 이상)" : "비밀번호", text:$password)
                 .textContentType(verifying ? .newPassword : .password)
                 .focused($focus, equals:.password)
-                .submitLabel(.done)
-                .onSubmit(submit)
+                .submitLabel(verifying ? .next : .done)
+                .onSubmit(advancePassword)
+            if verifying {
+                SecureField("새 비밀번호 확인", text:$confirmation)
+                    .textContentType(.newPassword)
+                    .focused($focus, equals:.confirmation)
+                    .submitLabel(.done)
+                    .onSubmit(submit)
+            }
             #endif
             if operation != nil {
                 ProgressView().frame(maxWidth:.infinity)
@@ -91,6 +111,10 @@ struct AccountSignInView<Heading: View>: View {
             #endif
         } footer: {
             VStack(alignment:.leading, spacing:10) {
+                if verifying && checkedConfirmation && (confirmation.isEmpty || !passwordsMatch) {
+                    Text(confirmation.isEmpty ? "새 비밀번호를 한 번 더 입력해 주세요." : "비밀번호가 일치하지 않아요.")
+                        .foregroundStyle(.red)
+                }
                 if !notice.isEmpty {
                     Text(notice).font(.callout).foregroundStyle(failed ? Color.orange : Color.secondary)
                 }
@@ -132,11 +156,22 @@ struct AccountSignInView<Heading: View>: View {
         #endif
     }
 
+    private func advancePassword() {
+        guard verifying else { submit(); return }
+        #if os(macOS)
+        confirmationFocusRequest &+= 1
+        #else
+        focus = .confirmation
+        #endif
+    }
+
     private func change(_ next: AccountAuth.Mode) {
         PendingMail.current = nil
         mode = next
         code = ""
         password = ""
+        confirmation = ""
+        checkedConfirmation = false
         proof = ""
         notice = ""
     }
@@ -174,6 +209,13 @@ struct AccountSignInView<Heading: View>: View {
     }
     private func submit() {
         guard operation == nil else { return }
+        if verifying && (confirmation.isEmpty || !passwordsMatch) {
+            checkedConfirmation = true
+            notice = ""
+            advancePassword()
+            return
+        }
+        checkedConfirmation = false
         perform {
             if address.isEmpty || password.utf16.count < 12 || password.utf16.count > 256 {
                 failed = true
@@ -193,6 +235,7 @@ struct AccountSignInView<Heading: View>: View {
                 "credential":credential,"mode":mode.rawValue,"code":code])
             PendingMail.current = nil
             password = ""
+            confirmation = ""
             code = ""
             try Task.checkCancellation()
             let login: AccountSession = try await AccountAuth.post("redeem", ["proof":flow,"pin":grant.pin])

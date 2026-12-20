@@ -557,8 +557,12 @@ function changeMode(mode:accountAPI.Mode) {
   el('loginTitle').textContent=el('loginSubmit').textContent=login?'로그인':mode==='signup'?'회원가입':'비밀번호 재설정'
   el('passwordLabel').textContent=login?'비밀번호':'새 비밀번호 (12자 이상)'
   input('loginPassword').autocomplete=login?'current-password':'new-password'
-  input('loginPassword').value=input('mailCode').value=''
+  input('loginPassword').value=input('confirmPassword').value=input('mailCode').value=''
   input('mailCode').required=!login
+  input('confirmPassword').required=!login
+  input('confirmPassword').disabled=login
+  show('confirmPasswordRow',!login)
+  clearPasswordMismatch()
   el('authNotice').textContent=''
   el('sendMail').textContent='인증 번호 받기'
   for (const id of ['signup','resetAccount']) show(id,login)
@@ -576,6 +580,12 @@ el('cancelLogin').onclick=close
 el('signup').onclick=()=>changeMode('signup')
 el('resetAccount').onclick=()=>changeMode('reset')
 el('backToLogin').onclick=()=>changeMode('login')
+function clearPasswordMismatch() {
+  show('passwordMismatch',false)
+  input('confirmPassword').removeAttribute('aria-invalid')
+}
+input('loginPassword').oninput=input('confirmPassword').oninput=clearPasswordMismatch
+el('accountForm').addEventListener('reset',clearPasswordMismatch)
 async function authenticate(action:'mail'|'password') {
   const fields=input('authFields')
   if (!authenticating || fields.disabled) return
@@ -583,6 +593,13 @@ async function authenticate(action:'mail'|'password') {
   const valid=()=>authenticating && generation===authGeneration && epoch===session && dialog('vault').open
   const email=value('loginEmail').toLowerCase()
   if (action==='mail' && !input('loginEmail').reportValidity()) return
+  if (action==='password' && authMode!=='login' && input('loginPassword').value!==input('confirmPassword').value) {
+    el('authNotice').textContent=''
+    show('passwordMismatch',true)
+    input('confirmPassword').setAttribute('aria-invalid','true')
+    input('confirmPassword').focus()
+    return
+  }
   fields.disabled=true
   const notice=el('authNotice')
   notice.textContent=action==='mail'?'메일 보내는 중…':'인증 중…'
@@ -605,7 +622,7 @@ async function authenticate(action:'mail'|'password') {
     if (!valid()) return
     const grant=await accountAPI.passwordLogin(proof,email,input('loginPassword').value,authMode,value('mailCode'))
     if (!valid()) return
-    input('loginPassword').value=input('mailCode').value=''
+    input('loginPassword').value=input('confirmPassword').value=input('mailCode').value=''
     const login=await accountAPI.finishLogin(proof,grant)
     if (!valid()) { void accountAPI.logout(login).catch(()=>{}); return }
     stopAuth()

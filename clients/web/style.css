@@ -132,6 +132,7 @@ dialog #toast { position:sticky; left:auto; transform:none; bottom:0; margin:12p
 #vault #syncNow:disabled svg { animation:syncRotate 1s linear infinite }
 @keyframes syncRotate { to { transform:rotate(360deg) } }
 #vault #disconnect { color:var(--red); margin-left:auto; width:auto; padding:0 14px }
+#passwordMismatch { color:var(--red); font-size:13px; margin:6px 0 0 }
 
 #accountGate { display:flex; height:100dvh; flex-direction:column; justify-content:center; align-items:center; gap:16px }
 #accountGate img { border-radius:16px }

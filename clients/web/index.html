@@ -34,6 +34,8 @@
             <span class="mailLine"><input id="mailCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" placeholder="8자리"><button type="button" id="sendMail">인증 번호 받기</button></span>
           </label>
           <label><span id="passwordLabel">비밀번호</span><input id="loginPassword" type="password" autocomplete="current-password" minlength="12" maxlength="256" required></label>
+          <label id="confirmPasswordRow" hidden>새 비밀번호 확인<input id="confirmPassword" type="password" autocomplete="new-password" maxlength="256" aria-describedby="passwordMismatch" disabled></label>
+          <p id="passwordMismatch" role="alert" hidden>비밀번호가 일치하지 않아요.</p>
           <p id="resetHint" hidden>모든 기기에서 로그아웃되지만 기존 OTP는 유지돼요. 보관함을 열려면 연결된 기기나 복구 키가 필요할 수 있어요.</p>
           <p id="authNotice" role="status"></p>
           <button id="loginSubmit" type="submit" class="primary">로그인</button>

@@ -36,7 +36,10 @@ function screen(next) {
   el('title').textContent=el('submit').textContent=login?'로그인':next==='signup'?'회원가입':'비밀번호 재설정'
   el('passwordTitle').textContent=login?'비밀번호':'새 비밀번호 (12자 이상)'
   el('password').autocomplete=login?'current-password':'new-password'
-  el('password').value=el('code').value=''
+  el('password').value=el('confirmPassword').value=el('code').value=''
+  el('confirmPasswordRow').hidden=el('confirmPassword').disabled=login
+  el('confirmPassword').required=!login
+  clearPasswordMismatch()
   el('code').required=!login
   el('verify').hidden=el('login').hidden=login
   el('signup').hidden=el('reset').hidden=!login
@@ -62,8 +65,20 @@ function finish(result) {
   else el('pin').textContent=result.pin
   el('instruction').textContent=native?'앱으로 돌아가서 연결을 완료하세요.':'UniOTP 앱에 아래 확인 번호를 입력하세요.'
 }
+function clearPasswordMismatch() {
+  el('passwordMismatch').hidden=true
+  el('confirmPassword').removeAttribute('aria-invalid')
+}
+el('password').oninput=el('confirmPassword').oninput=clearPasswordMismatch
 el('auth').onsubmit=e=>{
   e.preventDefault()
+  if (mode!=='login' && el('password').value!==el('confirmPassword').value) {
+    message('')
+    el('passwordMismatch').hidden=false
+    el('confirmPassword').setAttribute('aria-invalid','true')
+    el('confirmPassword').focus()
+    return
+  }
   run(async()=>{
     const email=address(),encode=text=>new TextEncoder().encode(text)
     const material=await crypto.subtle.importKey('raw',encode(el('password').value),'PBKDF2',false,['deriveBits'])

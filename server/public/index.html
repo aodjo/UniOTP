@@ -19,6 +19,8 @@
 <label>이메일 인증 번호<input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8"></label>
 </div>
 <label><span id="passwordTitle">비밀번호</span><input type="password" id="password" minlength="12" maxlength="256" autocomplete="current-password" required></label>
+<label id="confirmPasswordRow" hidden>새 비밀번호 확인<input id="confirmPassword" type="password" autocomplete="new-password" maxlength="256" aria-describedby="passwordMismatch" disabled></label>
+<p id="passwordMismatch" role="alert" hidden>비밀번호가 일치하지 않아요.</p>
 <p id="resetNotice" hidden>모든 기기에서 로그아웃되지만 기존 OTP는 유지돼요. 보관함을 열려면 연결된 기기나 복구 키가 필요할 수 있어요.</p>
 <button id="submit">로그인</button>
 </form>
