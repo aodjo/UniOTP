@@ -45,18 +45,22 @@ struct DesktopOnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-                .padding(.top, 44)
-                .padding(.bottom, 32)
+            ScrollView {
+                VStack(spacing: 32) {
+                    header
 
-            VStack(alignment: .leading, spacing: 22) {
-                ForEach(highlights) { highlight in
-                    row(for: highlight)
+                    VStack(alignment: .leading, spacing: 22) {
+                        ForEach(highlights) { highlight in
+                            row(for: highlight)
+                        }
+                    }
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 36)
+                .padding(.top, 28)
+                .padding(.bottom, 16)
             }
-            .padding(.horizontal, 44)
-
-            Spacer(minLength: 32)
+            .defaultScrollAnchor(.center, for: .alignment)
 
             Button(action: onContinue) {
                 Text("Get Started")
@@ -65,8 +69,10 @@ struct DesktopOnboardingView: View {
             .buttonStyle(.glassProminent)
             .controlSize(.extraLarge)
             .keyboardShortcut(.defaultAction)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 44)
-            .padding(.bottom, 36)
+            .padding(.top, 16)
+            .padding(.bottom, 28)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -110,6 +116,11 @@ struct DesktopOnboardingView: View {
 
 #Preview {
     DesktopOnboardingView {}
-        .frame(width: 520, height: 620)
+        .frame(width: 480, height: 640)
+}
+
+#Preview("Small Window") {
+    DesktopOnboardingView {}
+        .frame(width: 380, height: 440)
 }
 #endif

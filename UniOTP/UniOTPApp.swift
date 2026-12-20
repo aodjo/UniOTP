@@ -50,7 +50,7 @@ struct UniOTPApp: App {
                 .frame(minWidth: 380, minHeight: 440)
         }
         .modelContainer(sharedModelContainer)
-        .defaultSize(width: 420, height: 580)
+        .defaultSize(width: 480, height: 640)
         .commands { desktopCommands }
 
         Settings {
