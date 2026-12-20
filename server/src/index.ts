@@ -1,4 +1,6 @@
-interface Env {
+import {apple, digest, sessionFor, type AppleEnv} from './apple'
+
+interface Env extends AppleEnv {
   DB: D1Database
   REQUESTS: RateLimit
   CREATIONS: RateLimit
@@ -21,12 +23,6 @@ function snapshot(status: number, revision: number, data: number[] | null = null
     status,
     headers: { ...headers, ETag: '"' + revision + '"', "Content-Type": "application/octet-stream" },
   })
-}
-
-async function digest(kind: "invite" | "auth", value: string) {
-  const bytes = new TextEncoder().encode(kind + ":" + value)
-  const hash = await crypto.subtle.digest("SHA-256", bytes)
-  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("")
 }
 
 function parseRevision(value: string | null): number {
@@ -69,26 +65,37 @@ async function handle(request: Request, env: Env) {
   if (url.pathname === "/health" && method === "GET") {
     return Response.json({ ok: true, protocol: 1 }, { headers })
   }
-  if (url.pathname !== "/v1/vault" || url.search) fail(404, "not_found")
+  const action = url.pathname.match(/^\/v1\/apple\/([a-z]+)$/)?.[1]
+  if ((!action && url.pathname !== "/v1/vault") || url.search) fail(404, "not_found")
   if (!methods.includes(method)) fail(405, "method_not_allowed", { Allow: methods.join(", ") })
 
   const key = request.headers.get("CF-Connecting-IP") ?? "local"
   if (!(await env.REQUESTS.limit({ key })).success ||
-      (method === "POST" && !(await env.CREATIONS.limit({ key })).success)) {
+      (method === "POST" && (!action || action === "start" || action === "request") && !(await env.CREATIONS.limit({ key })).success)) {
     fail(429, "rate_limited", { "Retry-After": "60" })
   }
+  if (action) return apple(request,env,action)
+  const owner = request.headers.has('X-UniOTP-Session') ? (await sessionFor(request,env)).owner : null
   const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("Authorization") ?? "")
   if (!token) fail(401, "bearer_required", { "WWW-Authenticate": "Bearer" })
-  const id = await digest("auth", token[1])
+  const id = await digest("auth:"+token[1])
 
   if (method === "POST") {
+    if (owner) {
+      const data = await readSnapshot(request)
+      const result = await env.DB.prepare(
+        'INSERT OR IGNORE INTO vaults(key_hash,revision,ciphertext,owner_hash) VALUES (?,1,?,?)'
+      ).bind(id,data,owner).run()
+      if (!result.meta.changes) fail(409,"already_registered")
+      return snapshot(201,1)
+    }
     const invite = request.headers.get("X-UniOTP-Invite") ?? ""
     if (!/^[a-f0-9]{64}$/.test(invite) || invite === token[1]) fail(403, "invalid_invite")
     const data = await readSnapshot(request)
     const result = await env.DB.prepare(
       `UPDATE OR IGNORE vaults SET key_hash = ?1, revision = 1, ciphertext = ?2, expires_at = NULL
        WHERE key_hash = ?3 AND revision = 0 AND expires_at > unixepoch()`
-    ).bind(id, data, await digest("invite", invite)).run()
+    ).bind(id, data, await digest("invite:"+invite)).run()
     if (!result.meta.changes) fail(403, "registration_denied")
     return snapshot(201, 1)
   }
@@ -98,8 +105,8 @@ async function handle(request: Request, env: Env) {
     const known = tag === null ? 0 : parseRevision(tag)
     const row = await env.DB.prepare(
       `SELECT revision, CASE WHEN revision <> ?1 THEN ciphertext END AS data
-       FROM vaults WHERE key_hash = ?2 AND revision > 0`
-    ).bind(known, id).first<{ revision: number, data: number[] | null }>()
+       FROM vaults WHERE key_hash = ?2 AND revision > 0 AND owner_hash IS ?3`
+    ).bind(known, id, owner).first<{ revision: number, data: number[] | null }>()
     if (!row) fail(404, "not_found")
     return snapshot(row.data === null ? 304 : 200, row.revision, row.data)
   }
@@ -107,11 +114,11 @@ async function handle(request: Request, env: Env) {
   // A single SQL write checks the revision and authorization atomically.
   const current = parseRevision(request.headers.get("If-Match"))
   const result = method === "DELETE"
-    ? await env.DB.prepare("DELETE FROM vaults WHERE key_hash = ?1 AND revision = ?2")
-        .bind(id, current).run()
+    ? await env.DB.prepare("DELETE FROM vaults WHERE key_hash = ?1 AND revision = ?2 AND owner_hash IS ?3")
+        .bind(id, current, owner).run()
     : await env.DB.prepare(
-        "UPDATE vaults SET ciphertext = ?1, revision = revision + 1 WHERE key_hash = ?2 AND revision = ?3"
-      ).bind(await readSnapshot(request), id, current).run()
+        "UPDATE vaults SET ciphertext = ?1, revision = revision + 1 WHERE key_hash = ?2 AND revision = ?3 AND owner_hash IS ?4"
+      ).bind(await readSnapshot(request), id, current, owner).run()
   if (!result.meta.changes) fail(412, "precondition_failed")
   if (method === "DELETE") return new Response(null, { status: 204, headers })
   return snapshot(204, current + 1)

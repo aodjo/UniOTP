@@ -42,7 +42,8 @@ nonisolated struct VaultClient: Sendable {
     }
 
     private let key: SymmetricKey
-    private let token: String
+    let token: String
+    private let appleSession: String?
     private let endpoint: URL
     private static let limit = 262144
     private static let maxRevision = 9_007_199_254_740_991
@@ -56,7 +57,7 @@ nonisolated struct VaultClient: Sendable {
         }
     }
 
-    private static let session: URLSession = {
+    static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.httpCookieStorage = nil
@@ -74,7 +75,8 @@ nonisolated struct VaultClient: Sendable {
         encode(SymmetricKey(size: .bits256))
     }
 
-    init(recoveryKey: String) throws {
+    init(recoveryKey: String, appleSession: String? = nil) throws {
+        self.appleSession = appleSession
         guard let raw = Data(base64Encoded: recoveryKey), raw.count == 32,
               raw.base64EncodedString() == recoveryKey else { throw Failure.invalidKey }
         func derive(_ label: String) -> SymmetricKey {
@@ -101,6 +103,7 @@ nonisolated struct VaultClient: Sendable {
                       body: Data? = nil) async throws -> (HTTPURLResponse, Data) {
         var request = URLRequest(url: endpoint)
         request.httpMethod = method
+        request.setValue(appleSession, forHTTPHeaderField: "X-UniOTP-Session")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
         if let body {
@@ -125,12 +128,17 @@ nonisolated struct VaultClient: Sendable {
               (1...Self.maxRevision).contains(revision) else { throw Failure.invalidResponse }
         if http.statusCode == 304, revision == known { return nil }
         guard http.statusCode == 200, data.count <= Self.limit else { throw Failure.invalidResponse }
-        if let known, revision < known { throw Failure.rollback }
+        if let known, revision <= known { throw Failure.rollback }
         let box = try AES.GCM.SealedBox(combined: data)
         let clear = try AES.GCM.open(box, using: key, authenticating: aad(revision))
         let document = try JSONDecoder().decode(VaultDocument.self, from: clear)
         try document.validate()
         return Snapshot(revision: revision, document: document)
+    }
+
+    func createLinked(_ document: VaultDocument) async throws -> Int {
+        guard appleSession != nil else { throw Failure.invalidKey }
+        return try await write(document, method: "POST", revision: 1, headers: [:])
     }
 
     func create(_ document: VaultDocument, invite: String) async throws -> Int {

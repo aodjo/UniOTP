@@ -151,6 +151,15 @@ public final class MainActivity extends Activity {
                     JSONObject args = new JSONObject(message);
                     int id = args.getInt("id");
                     String op = args.getString("op");
+                    if ("authorize".equals(op)) {
+                        String url = args.getString("url");
+                        if (!url.startsWith("https://appleid.apple.com/auth/authorize?")) {respond(id,null,true);return;}
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                            respond(id,true,false);
+                        } catch (ActivityNotFoundException e) { respond(id,null,true); }
+                        return;
+                    }
                     if ("copy".equals(op)) {
                         copy(args.getString("text"));
                         respond(id, true, false);
@@ -234,26 +243,39 @@ public final class MainActivity extends Activity {
     }
 
     private JSONObject request(JSONObject args) throws Exception {
-        HttpsURLConnection conn = (HttpsURLConnection)new URL(ENDPOINT).openConnection();
+        boolean apple = args.has("action");
+        String action = args.optString("action");
+        if (apple && !action.matches("[a-z]+")) throw new IllegalArgumentException();
+        String endpoint = apple ? ENDPOINT.replace("/vault", "/apple/") + action : ENDPOINT;
+        HttpsURLConnection conn = (HttpsURLConnection)new URL(endpoint).openConnection();
         try {
-            String method = args.getString("method");
+            String method = apple ? "POST" : args.getString("method");
             if (!method.matches("GET|PUT|POST")) throw new IllegalArgumentException();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(12000);
             conn.setInstanceFollowRedirects(false);
             conn.setUseCaches(false);
             conn.setRequestMethod(method);
-            conn.setRequestProperty("Authorization", "Bearer " + args.getString("token"));
-            long revision = args.getLong("revision");
-            if (revision > 0) conn.setRequestProperty(method.equals("GET") ? "If-None-Match" : "If-Match",
-                "\"" + revision + "\"");
-            if (method.equals("POST")) conn.setRequestProperty("X-UniOTP-Invite", args.getString("invite"));
-            if (!method.equals("GET")) {
-                byte[] body = Base64.decode(args.getString("body"), Base64.NO_WRAP);
+            if (args.has("session")) conn.setRequestProperty("X-UniOTP-Session",args.getString("session"));
+            if (apple) {
+                byte[] body = args.getJSONObject("payload").toString().getBytes(StandardCharsets.UTF_8);
                 conn.setDoOutput(true);
                 conn.setFixedLengthStreamingMode(body.length);
-                conn.setRequestProperty("Content-Type", "application/octet-stream");
+                conn.setRequestProperty("Content-Type", "application/json");
                 try (OutputStream stream = conn.getOutputStream()) { stream.write(body); }
+            } else {
+                conn.setRequestProperty("Authorization", "Bearer " + args.getString("token"));
+                long revision = args.getLong("revision");
+                if (revision > 0) conn.setRequestProperty(method.equals("GET") ? "If-None-Match" : "If-Match",
+                    "\"" + revision + "\"");
+                if (method.equals("POST")) conn.setRequestProperty("X-UniOTP-Invite", args.getString("invite"));
+                if (!method.equals("GET")) {
+                    byte[] body = Base64.decode(args.getString("body"), Base64.NO_WRAP);
+                    conn.setDoOutput(true);
+                    conn.setFixedLengthStreamingMode(body.length);
+                    conn.setRequestProperty("Content-Type", "application/octet-stream");
+                    try (OutputStream stream = conn.getOutputStream()) { stream.write(body); }
+                }
             }
             int status = conn.getResponseCode();
             ByteArrayOutputStream data = new ByteArrayOutputStream();
@@ -265,6 +287,7 @@ public final class MainActivity extends Activity {
                     data.write(buffer, 0, n);
                 }
             }
+            if (apple) return new JSONObject().put("status",status).put("data",data.toString("UTF-8"));
             return new JSONObject().put("status", status).put("tag", conn.getHeaderField("ETag"))
                 .put("body", Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP));
         } finally { conn.disconnect(); }

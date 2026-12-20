@@ -93,7 +93,7 @@ final class CloudAccountUpdates {
     }
 
     func visible(_ local: [OTPAccount]) -> [OTPAccount] {
-        preview.visible(local)
+        AppleVault.shared.active ? AppleVault.shared.rows : preview.visible(local)
     }
 
     func deletedLocally(_ id: String) {
@@ -104,7 +104,8 @@ final class CloudAccountUpdates {
     // SwiftUI cancels the task when the list disappears or locks.
     func refreshWhileVisible() async {
         while !Task.isCancelled {
-            await refreshAndWait()
+            if AppleVault.shared.active { await AppleVault.shared.refresh() }
+            else { await refreshAndWait() }
             do { try await Task.sleep(for: .seconds(3)) }
             catch { return }
         }

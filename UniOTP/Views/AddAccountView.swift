@@ -223,6 +223,12 @@ struct AddAccountView: View {
             return
         }
         do {
+            if AppleVault.shared.active {
+                try AppleVault.shared.add(secret: secretData, issuer: trimmedIssuer, account: trimmedAccount,
+                                          algorithm: algorithm, digits: digits, period: period)
+                dismiss()
+                return
+            }
             try OTPAccount.create(
                 secret: secretData,
                 issuer: trimmedIssuer,
@@ -323,7 +329,16 @@ struct AddAccountView: View {
         }
         // Import directly rather than pre-filling, since scanned/pasted URIs are complete.
         do {
-            try OTPAccount.create(uri: uri, sortIndex: nextSortIndex(), in: modelContext)
+            if AppleVault.shared.active {
+                guard uri.type == .totp else {
+                    errorMessage = "시간 기반 OTP 주소만 사용할 수 있어요."
+                    return
+                }
+                try AppleVault.shared.add(secret: uri.secret, issuer: uri.issuer, account: uri.account,
+                                          algorithm: uri.algorithm, digits: uri.digits, period: uri.period)
+            } else {
+                try OTPAccount.create(uri: uri, sortIndex: nextSortIndex(), in: modelContext)
+            }
             dismiss()
         } catch {
             errorMessage = String(localized: "Couldn't securely store the secret. \(error.localizedDescription)")

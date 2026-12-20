@@ -18,6 +18,7 @@ struct DesktopAccountListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \OTPAccount.sortIndex) private var storedAccounts: [OTPAccount]
+    private let vault = AppleVault.shared
     private let updates = CloudAccountUpdates.shared
     private var accounts: [OTPAccount] { updates.visible(storedAccounts) }
 
@@ -40,7 +41,7 @@ struct DesktopAccountListView: View {
                     accountList
                 }
             }
-            .navigationTitle("UniOTP")
+            .navigationTitle(vault.active ? "UniOTP · Apple" : "UniOTP")
             .alert("Couldn’t save changes. Try again.", isPresented: $showingSaveError) {
                 Button("OK", role: .cancel) {}
             }
@@ -50,13 +51,18 @@ struct DesktopAccountListView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        updates.refresh()
+                        if vault.active { Task { await vault.refresh() } }
+                        else { updates.refresh() }
                     } label: {
-                        Label("Refresh from iCloud", systemImage: updates.failed ? "icloud.slash" : "arrow.clockwise")
+                        if vault.active {
+                            Label("보관함 동기화", systemImage: vault.failure == nil ? "arrow.clockwise" : "icloud.slash")
+                        } else {
+                            Label("Refresh from iCloud", systemImage: updates.failed ? "icloud.slash" : "arrow.clockwise")
+                        }
                     }
-                    .disabled(updates.refreshing)
+                    .disabled(vault.active ? vault.refreshing : updates.refreshing)
                     .keyboardShortcut("r", modifiers: .command)
-                    .help(updates.failed ? "iCloud unavailable. Try again." : "Refresh from iCloud")
+                    .help(vault.active ? (vault.failure ?? "보관함 동기화") : updates.failed ? "iCloud unavailable. Try again." : "Refresh from iCloud")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -92,7 +98,7 @@ struct DesktopAccountListView: View {
         return DesktopAccountRows(
             rows: rows,
             selection: $selection,
-            canReorder: rows.count > 1 && rows.allSatisfy { $0.modelContext === modelContext },
+            canReorder: rows.count > 1 && rows.allSatisfy { vault.active ? $0.vaultSecret != nil : $0.modelContext === modelContext },
             move: reorderAccount
         ) { account in
             AccountRowView(
@@ -115,7 +121,7 @@ struct DesktopAccountListView: View {
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
-                .disabled(account.modelContext == nil)
+                .disabled(account.modelContext == nil && account.vaultSecret == nil)
             }
         }
         .onDeleteCommand {
@@ -178,7 +184,7 @@ struct DesktopAccountListView: View {
     }
 
     private func promptDelete(_ account: OTPAccount) {
-        guard account.modelContext != nil else { return }
+        guard account.modelContext != nil || account.vaultSecret != nil else { return }
         accountToDelete = account
         showingDeleteAlert = true
     }
@@ -188,10 +194,11 @@ struct DesktopAccountListView: View {
         let selected = selection == account.persistentModelID
         do {
             try withAnimation(.smooth(duration: 0.35)) {
-                try account.deleteAndSave(in: modelContext)
+                if account.vaultSecret != nil { try vault.remove(account) }
+                else if !vault.active { try account.deleteAndSave(in: modelContext) }
             }
             if selected { selection = nil }
-            updates.deletedLocally(id)
+            if !vault.active { updates.deletedLocally(id) }
         } catch {
             showingSaveError = true
         }
@@ -201,14 +208,18 @@ struct DesktopAccountListView: View {
         // A CloudKit update may have reordered the rows during the drag.
         var reordered = accounts
         guard reordered.map(\.persistentModelID) == original,
-              reordered.allSatisfy({ $0.modelContext === modelContext }),
+              reordered.allSatisfy({ vault.active ? $0.vaultSecret != nil : $0.modelContext === modelContext }),
               source != destination else { return }
 
         reordered.move(fromOffsets: IndexSet(integer: source),
                        toOffset: destination > source ? destination + 1 : destination)
         do {
-            try OTPAccount.saveOrder(reordered, in: modelContext)
-            updates.reorderedLocally(reordered)
+            if vault.active {
+                try vault.reorder(reordered)
+            } else {
+                try OTPAccount.saveOrder(reordered, in: modelContext)
+                updates.reorderedLocally(reordered)
+            }
         } catch {
             showingSaveError = true
         }

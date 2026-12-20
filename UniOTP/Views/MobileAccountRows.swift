@@ -206,7 +206,7 @@ struct MobileAccountRows: UIViewRepresentable {
         func swipe(at path: IndexPath, deleting: Bool) -> UISwipeActionsConfiguration? {
             guard parent.rows.indices.contains(path.item) else { return nil }
             let account = parent.rows[path.item]
-            guard !deleting || account.modelContext != nil else { return nil }
+            guard !deleting || account.modelContext != nil || account.vaultSecret != nil else { return nil }
             let title = deleting ? String(localized: "Delete") : String(localized: "Copy Code")
             let action = UIContextualAction(style: deleting ? .destructive : .normal, title: title) {
                 [weak self] _, _, complete in

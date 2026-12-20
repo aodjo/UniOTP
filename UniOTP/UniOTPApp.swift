@@ -76,8 +76,15 @@ struct UniOTPApp: App {
         .commands { desktopCommands }
 
         Settings {
-            SettingsView()
-                .modelContainer(sharedModelContainer)
+            Group {
+                if isLockedOut {
+                    LockScreenView(isUnlocked: $isUnlocked)
+                        .frame(width:420,height:420)
+                } else {
+                    SettingsView()
+                }
+            }
+            .modelContainer(sharedModelContainer)
         }
 
         MenuBarExtra(

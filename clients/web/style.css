@@ -100,3 +100,8 @@ dialog #toast { position:sticky; left:auto; transform:none; bottom:0; margin:12p
   dialog { padding:18px }
 }
 @media(prefers-reduced-motion:reduce) { article { transition:none } }
+#signIn { background:#111; color:white; margin-bottom:12px; border:1px solid var(--line) }
+#match { display:block; text-align:center; font:700 22px monospace; margin:12px 0 }
+#apple { margin-bottom:15px }
+#mergeRow { margin-bottom:12px }
+#allowMerge { display:inline-block; width:18px; height:18px; vertical-align:middle; appearance:auto; -webkit-appearance:checkbox; margin:0 7px 0 0 }

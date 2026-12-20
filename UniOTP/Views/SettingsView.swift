@@ -73,10 +73,20 @@ struct SettingsView: View {
                     #endif
                 }
 
+                Section("동기화") {
+                    NavigationLink {
+                        AppleVaultView()
+                    } label: {
+                        Label("UniOTP 보관함", systemImage: "person.badge.key")
+                    }
+                    Text(AppleVault.shared.active ? "Apple 계정 연결됨" : "iCloud 목록 사용 중")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Section {
                     Toggle(isOn: iCloudKeychainBackupBinding) {
                         Label("iCloud Keychain Backup", systemImage: "key.icloud")
                     }
+                    .disabled(AppleVault.shared.active)
                     .alert(
                         "Turn Off iCloud Keychain Backup?",
                         isPresented: $showingDisableBackupAlert

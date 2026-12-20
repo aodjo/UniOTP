@@ -15,6 +15,8 @@ final class OTPAccount {
     // NOTE: Every stored property has a default value. CloudKit-backed SwiftData
     // stores require all non-optional attributes to be optional or defaulted.
     /// Service name, e.g. "GitHub".
+    // Linked rows exist only in memory and are never saved to the iCloud model.
+    @Transient var vaultSecret: Data? = nil
     var issuer: String = ""
     /// User identifier within the service, e.g. "you@example.com".
     var account: String = ""
@@ -55,7 +57,7 @@ final class OTPAccount {
 
     /// The shared secret, fetched from the Keychain. Empty if it can't be read.
     var secret: Data {
-        KeychainStore.load(id: secretID) ?? Data()
+        vaultSecret ?? KeychainStore.load(id: secretID) ?? Data()
     }
 
     /// A user-facing title, falling back to the account when no issuer is set.

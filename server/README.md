@@ -2,7 +2,17 @@
 
 Cloudflare Worker가 인증과 버전 검사를 담당하고 D1에 보관함별 최신 암호문 한 건을 저장한다. 운영 주소는 [uniotp-sync.aod-jo.workers.dev](https://uniotp-sync.aod-jo.workers.dev/health)다. `GET /health`는 Worker와 프로토콜 버전만 확인한다. D1까지 확인하려면 아래 연동 테스트를 실행한다.
 
-[Swift 클라이언트](../UniOTP/Sync/VaultClient.swift)는 Apple 앱 타깃에 포함된다. 기존 앱의 설정 화면, SwiftData, Keychain 및 CloudKit에는 아직 연결하지 않았다. 사용자가 동기화를 활성화하기 전에는 기존 계정을 전송하지 않는다. [Windows 및 Android 앱](../clients/README.md)은 이 규격으로 선택적 동기화를 지원한다.
+[Apple 앱](../UniOTP/Sync/AppleVault.swift)과 [Windows 및 Android 앱](../clients/README.md)은 같은 암호문 형식과 Apple 계정 인증을 사용한다. 사용자가 동기화를 활성화하기 전에는 기존 계정을 전송하지 않는다.
+
+## Apple 로그인
+
+[서비스 ID 설정](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/)에서 네이티브 앱 `dev.junx.UniOTP`와 웹 서비스 `dev.junx.uniotp.web`을 같은 그룹에 연결한다. 웹 콜백은 `https://uniotp-sync.aod-jo.workers.dev/v1/apple/callback`이다. Worker의 `APPLE_KEY_ID`와 `APPLE_PRIVATE_KEY`는 Cloudflare secrets에만 설정한다. 새 키로 교체할 때는 두 값을 함께 갱신한다. 소스, 설정 파일, CI 로그에 원본 키를 넣지 않는다.
+
+- `POST /v1/apple/start`는 5분간 유효한 로그인 요청을 만든다. 네이티브 앱은 nonce를 Apple 인증 요청에 사용한다. 웹은 [Apple 인증 코드 흐름](https://developer.apple.com/documentation/signinwithapplerestapi/request-an-authorization-to-the-sign-in-with-apple-server.)으로 시스템 브라우저를 열고, 콜백이 state를 확인한 뒤 Apple 토큰 엔드포인트에서 인증 코드를 교환한다.
+- [Apple ID 토큰 검증](https://developer.apple.com/documentation/signinwithapple/verifying-a-user) 시 공개 키, 서명, issuer, audience, 발급·만료 시간, nonce와 sub를 확인한다. 웹에서는 콜백 화면의 일회용 번호와 앱이 가진 proof가 모두 필요하다. `POST /v1/apple/finish`가 로그인 요청을 한 번만 소비하고 30일짜리 기기 세션을 발급한다. 발급한 세션은 별도 로그아웃 또는 만료 때까지 유효하다. Apple의 권한 철회 알림을 실시간으로 처리하지 않는다.
+- D1의 `vaults.owner_hash`는 검증한 sub에서 만든 해시다. 이메일이나 사용자 이름으로 합치지 않는다. Apple 보관함의 모든 읽기와 변경에 기존 Bearer 인증 토큰과 `X-UniOTP-Session` 헤더가 모두 필요하다. 해당 계정의 최초 POST는 초대 없이 허용한다. 기존 초대 방식은 owner가 NULL인 행에만 접근한다.
+- 새 기기는 P-256 임시 공개 키를 `request`로 올린다. 두 기기는 공개 키의 SHA-256 앞 6바이트를 12자리 16진수로 표시한다. 사용자가 일치 여부를 확인하고 승인한 후에만 연결된 기기가 복구 키를 암호화한다. 두 기기는 ECDH 공유 비밀로 HKDF-SHA256을 적용한다. salt는 UTF-8 `UniOTP/approval/v1`, info와 AES-GCM의 AAD는 요청 ID의 UTF-8 문자열이다. 암호문은 송신 기기의 X9.63 공개 키 65바이트, nonce 12바이트, 암호화된 키 32바이트, 태그 16바이트 순서로 결합해 Base64로 전달한다. `receive`는 요청한 세션만 사용할 수 있다.
+- `pending`, `approve`는 이미 연결된 기기의 보관함 인증 토큰도 확인한다. `logout`은 기기 세션과 그 세션의 승인 요청을 삭제한다. 만료된 세션 및 승인 요청은 조회 시 거부하고 다음 로그인 시작 때 정리한다.
 
 ## 설치 및 검증
 
@@ -31,7 +41,7 @@ npm run deploy
 npm run interop:remote
 ```
 
-## 신규 등록과 기기 연결
+## 기존 초대 방식의 신규 등록과 기기 연결
 
 1. 운영자가 `npm run --silent invite:remote`로 24시간 동안 유효한 일회용 초대 코드를 발급한다. 로컬에서는 `invite:local`을 사용한다. 출력값은 비공개 경로로 전달한다. CI 로그에 남기지 않는다. D1에는 초대 코드의 해시만 들어간다. 만료된 미사용 초대는 다음 발급 시 정리된다.
 2. 첫 기기가 `VaultClient.newRecoveryKey()`로 새 복구 키를 생성한다. 생성 요청 전에 기기 전용 보안 저장소에 보관하고 사용자가 별도로 백업할 수 있게 한다. 복구 키를 비밀번호로 대체하거나 서버에 보내지 않는다.
@@ -83,7 +93,7 @@ npm run interop:remote
 
 ## 운영상 한계
 
-- 복구 키를 가진 기기는 모두 읽기, 수정, 삭제가 가능하다. 서버에서 복구 키를 재발급하거나 특정 기기만 차단하는 기능은 없다. 복구 키 유출 시 별도 키와 새 초대로 보관함을 이전하고 영향을 받은 서비스의 OTP도 재등록해야 한다.
+- 초대 방식에서는 복구 키를 가진 기기가 읽기, 수정, 삭제할 수 있다. Apple 보관함은 같은 Apple 계정의 세션도 요구한다. 서버에서 복구 키를 재발급하거나 특정 기기만 차단하는 기능은 없다. 복구 키 유출 시 별도 키와 새 초대로 보관함을 이전하고 영향을 받은 서비스의 OTP도 재등록해야 한다.
 - Worker는 인증 토큰과 암호문 크기, 요청 시점 등의 메타데이터를 볼 수 있다. 암호문 내용의 유효성은 클라이언트가 검사한다. 토큰 유출만으로도 데이터 변경과 삭제가 가능하므로 요청 헤더를 로깅하지 않는다.
 - 클라이언트는 마지막으로 확인한 버전을 보존해야 과거 버전으로의 회귀를 감지할 수 있다. 최초 연결 기기는 별도의 신뢰 기준이 없다. 삭제한 보관함의 복구 키를 재사용하지 않는다.
 - DELETE는 현재 D1 행을 삭제한다. 과거 백업의 즉시 제거를 보장하지 않는다. 동기화는 별도 복구 수단을 대체하지 않는다.
