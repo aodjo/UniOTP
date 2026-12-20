@@ -1,0 +1,24 @@
+{
+  "name": "uniotp-sync",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "migrate:local": "wrangler d1 migrations apply DB --local",
+    "migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler deploy",
+    "invite:local": "node scripts/invite.mjs --local",
+    "invite:remote": "node scripts/invite.mjs --remote",
+    "interop:local": "node scripts/interop.mjs --local",
+    "interop:remote": "node scripts/interop.mjs --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261216.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.176.0"
+  }
+}
