@@ -8,10 +8,25 @@
 import SwiftUI
 import SwiftData
 import LocalAuthentication
+#if os(macOS)
+import AppKit
+
+private final class DesktopAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Load the bundled artwork directly when the Dock cached a generic icon.
+        guard let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+              let url = Bundle.main.url(forResource: name, withExtension: "icns"),
+              let icon = NSImage(contentsOf: url) else { return }
+        NSApp.applicationIconImage = icon
+    }
+}
+#endif
 
 @main
 struct UniOTPApp: App {
     #if os(macOS)
+    @NSApplicationDelegateAdaptor(DesktopAppDelegate.self) private var desktopDelegate
+
     /// One window, addressable from the menu bar item.
     static let mainWindowID = "main"
     #endif

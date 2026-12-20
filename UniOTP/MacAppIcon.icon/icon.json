@@ -1,0 +1,22 @@
+{
+  "fill" : {
+    "solid" : "extended-srgb:0.47451,0.52157,1.00000,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "UniOTP.png",
+          "name" : "UniOTP"
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "UniOTP"
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}
