@@ -7,7 +7,7 @@ const encoder=new TextEncoder()
 type User={id:string,email:string,salt:string,verifier:string}
 type Flow={id:string,platform:string,expires:number,owner:string|null}
 const directory=['macOS','iOS','Windows','Android']
-const deviceActions=['migrate','devices','revoke','logout','request','receive','pending','approve']
+const deviceActions=['migrate','devices','revoke','logout','request','receive','pending','approve','decline']
 function pin() {
   let n:number
   do { n=crypto.getRandomValues(new Uint32Array(1))[0] } while(n>=4200000000)

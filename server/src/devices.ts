@@ -51,7 +51,7 @@ export async function devices(request:Request, env:AccountEnv, action:string, da
     if (!row) reject(404)
     return json({envelope:row.envelope})
   }
-  // Only an already linked device with both credentials can approve a new one.
+  // Only an already linked device with both credentials may review requests.
   if (!valid(data.auth)) reject()
   const known = await env.DB.prepare('SELECT 1 FROM vaults WHERE owner_hash=? AND key_hash=?')
     .bind(owner,await digest('auth:'+data.auth)).first()
@@ -60,6 +60,13 @@ export async function devices(request:Request, env:AccountEnv, action:string, da
     const row = await env.DB.prepare('SELECT id,public_key AS publicKey FROM device_requests WHERE owner=? AND expires>? AND envelope IS NULL ORDER BY expires DESC LIMIT 1')
       .bind(owner,now()).first()
     return json({request:row})
+  }
+  if (action === 'decline') {
+    if (!valid(data.id)) reject(400)
+    const declined = await env.DB.prepare('DELETE FROM device_requests WHERE id=? AND owner=? AND expires>? AND envelope IS NULL')
+      .bind(data.id,owner,now()).run()
+    if (!declined.meta.changes) reject(409)
+    return json({})
   }
   if (action === 'approve') {
     if (!valid(data.id) || !binary(data.envelope,125)) reject(400)
