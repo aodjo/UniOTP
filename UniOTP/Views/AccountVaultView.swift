@@ -241,7 +241,7 @@ struct AccountVaultView: View {
             recoveryKey
         } footer: {
             VStack(alignment:.leading, spacing:10) {
-                if reveal { recoveryHint }
+                recoveryHint
                 if vault.linked { disconnectFooter }
             }
         }
