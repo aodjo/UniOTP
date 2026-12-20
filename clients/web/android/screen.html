@@ -3,7 +3,7 @@
       <button id="settings" aria-label="설정"><i data-lucide="settings"></i></button>
       <h1 id="appTitle">UniOTP</h1>
       <button id="refresh" aria-label="보관함"><i data-lucide="refresh-cw"></i></button>
-      <button id="add" aria-label="계정 추가"><i data-lucide="plus"></i></button>
+      <button id="add" aria-label="인증 코드 추가"><i data-lucide="plus"></i></button>
     </header>
     <div id="list" aria-label="인증 코드"></div>
     <section id="empty">
@@ -12,9 +12,9 @@
         <path d="M22 27v-5a6 6 0 0 1 12 0v5" fill="none" stroke="currentColor" stroke-width="3"/>
         <rect x="18" y="26" width="20" height="14" rx="3" fill="currentColor"/>
       </svg>
-      <h2>계정 없음</h2>
-      <p>첫 번째 계정을 추가하여 인증 코드 생성을 시작하세요.</p>
-      <button class="primary" id="start"><i data-lucide="plus"></i>계정 추가</button>
+      <h2>아직 인증 코드가 없어요</h2>
+      <p>QR 코드를 스캔하거나 비밀 키를 입력하세요.</p>
+      <button class="primary" id="start"><i data-lucide="plus"></i>인증 코드 추가</button>
     </section>
   </main>
   <section id="gate">
@@ -47,7 +47,7 @@
     <form id="new" autocomplete="off">
       <header>
         <button type="button" id="scanBack" aria-label="뒤로"><i data-lucide="chevron-left"></i></button>
-        <h2>계정 추가</h2>
+        <h2>인증 코드 추가</h2>
         <button type="submit" id="saveAccount" class="primary" aria-label="저장"><i data-lucide="check"></i></button>
       </header>
       <div id="manual">
@@ -124,7 +124,7 @@
               <div><em>P</em><span>Parsec<small>me@junx.dev</small><b>794 475</b></span><strong>22</strong></div>
               <div><em>M</em><span>Microsoft<small>work@example.com</small><b>376 521</b></span><strong>14</strong></div>
             </div>
-            <div class="demoEmpty"><i data-lucide="shield"></i><b>계정 없음</b>첫 번째 계정을 추가하여 인증 코드 생성을 시작하세요.</div>
+            <div class="demoEmpty"><i data-lucide="shield"></i><b>아직 인증 코드가 없어요</b>QR 코드를 스캔하거나 비밀 키를 입력하세요.</div>
           </div>
           <div class="demoSettings">
             <b>설정</b>

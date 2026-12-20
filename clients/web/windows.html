@@ -3,7 +3,7 @@
       <div class="title"><img src="icon.png" alt=""><h1>UniOTP</h1></div>
       <button id="lock" hidden aria-label="잠그기" title="잠그기"><i data-lucide="lock-keyhole"></i></button>
       <button id="settings" aria-label="설정" title="설정"><i data-lucide="settings"></i></button>
-      <button id="add" class="primary square" aria-label="계정 추가" title="계정 추가"><i data-lucide="plus"></i></button>
+      <button id="add" class="primary square" aria-label="인증 코드 추가" title="인증 코드 추가"><i data-lucide="plus"></i></button>
     </header>
     <div id="tools">
       <strong id="count">인증 코드</strong>
@@ -12,9 +12,9 @@
     <div id="list"></div>
     <section id="empty">
       <div class="mark"><i data-lucide="scan-qr-code"></i></div>
-      <h2>첫 계정을 추가하세요</h2>
-      <p>QR 코드를 스캔하거나 서비스에서 발급한<br>비밀 키를 입력하면 인증 코드가 표시돼요.</p>
-      <button class="primary" id="start"><i data-lucide="plus"></i>계정 추가</button>
+      <h2>아직 인증 코드가 없어요</h2>
+      <p>QR 코드를 스캔하거나 비밀 키를 입력하세요.</p>
+      <button class="primary" id="start"><i data-lucide="plus"></i>인증 코드 추가</button>
     </section>
   </main>
   <section id="gate">
@@ -27,7 +27,7 @@
     <button id="retry" hidden>다시 열기</button>
   </section>
   <dialog id="editor">
-    <header><h2>계정 추가</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
+    <header><h2>인증 코드 추가</h2><button data-close aria-label="닫기"><i data-lucide="x"></i></button></header>
     <div class="pair">
       <button id="camera"><i data-lucide="scan-line"></i>QR 스캔</button>
       <button id="gallery"><i data-lucide="image"></i>이미지 열기</button>

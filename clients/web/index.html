@@ -27,7 +27,7 @@
   <dialog id="approval">
     <h2>새 기기를 연결할까요?</h2>
     <strong id="approvalCode"></strong>
-    <p>직접 연결하는 기기의 번호와 같을 때만 승인하세요. 승인한 기기는 모든 계정을 읽고 수정할 수 있어요.</p>
+    <p>직접 연결하는 기기의 번호와 같을 때만 승인하세요. 승인한 기기에서는 보관함의 모든 인증 코드를 보고 수정할 수 있어요.</p>
     <div class="pair"><button data-close>취소</button><button class="primary" id="approve">승인</button></div>
   </dialog>
   <dialog id="vault">
@@ -68,7 +68,7 @@
           <small>요청은 5분 동안 유효해요.</small>
         </div>
         <p id="requestError" role="status"></p>
-        <label id="mergeRow" hidden><input type="checkbox" id="allowMerge">이 기기의 계정도 보관함에 병합하는 데 동의해요.</label>
+        <label id="mergeRow" hidden><input type="checkbox" id="allowMerge">이 기기의 인증 코드도 보관함에 병합하는 데 동의해요.</label>
         <button class="wide" id="ask">다시 요청</button>
         <button class="wide" id="useKey">복구 키로 연결</button>
         <form id="restore" autocomplete="off" hidden>
@@ -98,8 +98,8 @@
       <button id="up"><i data-lucide="arrow-up"></i>위로</button>
       <button id="down"><i data-lucide="arrow-down"></i>아래로</button>
     </div>
-    <p>삭제하면 이 계정의 인증 코드를 만들 수 없어요. 동기화된 다른 기기에서도 사라져요.</p>
-    <button id="delete" class="danger wide">계정 삭제</button>
+    <p>이 인증 코드를 삭제하면 동기화된 다른 기기에서도 사라져요.</p>
+    <button id="delete" class="danger wide">인증 코드 삭제</button>
   </dialog>
   <dialog id="confirm">
     <h2 id="question"></h2><p id="detail"></p>
@@ -113,7 +113,7 @@
         <span class="names"><strong></strong><small></small><bdi></bdi></span>
         <span class="ring"><span></span></span>
       </button>
-      <button class="more" aria-label="계정 관리"><i data-lucide="ellipsis"></i></button>
+      <button class="more" aria-label="인증 코드 관리"><i data-lucide="ellipsis"></i></button>
     </article>
   </template>
 </body>

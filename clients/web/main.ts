@@ -230,7 +230,7 @@ el('delete').onclick = () => promptDelete(selected)
 function promptDelete(id:string) {
   const account = state!.doc.accounts.find(a => a.id === id)
   if (!account) {close(); return}
-  confirmChange('계정을 삭제할까요?', label(account) + ' 계정의 인증 코드는 복구할 수 없어요.', () => {
+  confirmChange('인증 코드를 삭제할까요?', label(account) + '의 인증 코드는 복구할 수 없어요.', () => {
     if (!state?.doc.accounts.some(a => a.id === account.id)) return
     change(state.doc.accounts.filter(a => a.id !== account.id), account.id).catch(e => notify(describe(e)))
   })
@@ -335,7 +335,7 @@ submit('new', async () => {
   const entry = parse()
   const rows = state!.doc.accounts
   if (rows.some(a => a.secret === entry.secret && a.issuer === entry.issuer && a.account === entry.account))
-    throw new Error('이미 등록한 계정이에요.')
+    throw new Error('이미 등록한 인증 코드예요.')
   await change([...rows,entry])
   close()
   list.scrollTop = list.scrollHeight
@@ -693,7 +693,7 @@ async function linkAccount(key?:string,recovering=false) {
   if (!state || !identity || state.link?.apple || saving || connecting) return
   const auth=identity, epoch=session
   if (key && hasOriginals() && !recovering && !input('allowMerge').checked)
-    throw new Error('이 기기 계정을 병합할지 확인해 주세요.')
+    throw new Error('이 기기의 인증 코드를 병합할지 확인해 주세요.')
   connecting=true
   status()
   try {
@@ -756,7 +756,7 @@ async function receive() {
   }
   // Sending a request does not authorize merging the local accounts.
   if (hasOriginals() && !input('allowMerge').checked) {
-    el('requestError').textContent='연결을 완료하려면 계정 병합에 동의해 주세요.'
+    el('requestError').textContent='연결을 완료하려면 인증 코드 병합에 동의해 주세요.'
     return
   }
   const waiting=pairing
