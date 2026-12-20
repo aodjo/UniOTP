@@ -394,8 +394,7 @@
 				CODE_SIGN_ENTITLEMENTS = UniOTP.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "UniOTP-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				"CURRENT_PROJECT_VERSION[sdk=macosx*]" = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = 85VUD9PZRQ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -418,8 +417,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.5;
-				MARKETING_VERSION = 1.0.0;
-				"MARKETING_VERSION[sdk=macosx*]" = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				"OTHER_LDFLAGS[sdk=macosx*]" = (
 					"$(inherited)",
 					"-Wl,-needed_framework,CloudKit",
@@ -449,8 +447,7 @@
 				CODE_SIGN_ENTITLEMENTS = UniOTP.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "UniOTP-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				"CURRENT_PROJECT_VERSION[sdk=macosx*]" = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = 85VUD9PZRQ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -473,8 +470,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.5;
-				MARKETING_VERSION = 1.0.0;
-				"MARKETING_VERSION[sdk=macosx*]" = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				"OTHER_LDFLAGS[sdk=macosx*]" = (
 					"$(inherited)",
 					"-Wl,-needed_framework,CloudKit",
