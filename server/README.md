@@ -2,17 +2,16 @@
 
 Cloudflare Worker가 인증과 버전 검사를 담당하고 D1에 보관함별 최신 암호문 한 건을 저장한다. 운영 주소는 [uniotp-sync.aod-jo.workers.dev](https://uniotp-sync.aod-jo.workers.dev/health)다. `GET /health`는 Worker와 프로토콜 버전만 확인한다. D1까지 확인하려면 아래 연동 테스트를 실행한다.
 
-[Apple 앱](../UniOTP/Sync/AppleVault.swift)과 [Windows 및 Android 앱](../clients/README.md)은 같은 암호문 형식과 Apple 계정 인증을 사용한다. 사용자가 동기화를 활성화하기 전에는 기존 계정을 전송하지 않는다.
+[Mac 및 iPhone](../UniOTP/Sync/AccountVault.swift)과 [Windows 및 Android](../clients/README.md)는 같은 암호문 형식과 UniOTP 계정을 사용한다. 동기화를 켜기 전에는 기존 OTP를 전송하지 않는다.
 
-## Apple 로그인
+## UniOTP 로그인
 
-[서비스 ID 설정](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/)에서 네이티브 앱 `dev.junx.UniOTP`와 웹 서비스 `dev.junx.uniotp.web`을 같은 그룹에 연결한다. 웹 콜백은 `https://uniotp-sync.aod-jo.workers.dev/v1/apple/callback`이다. Worker의 `APPLE_KEY_ID`와 `APPLE_PRIVATE_KEY`는 Cloudflare secrets에만 설정한다. 새 키로 교체할 때는 두 값을 함께 갱신한다. 소스, 설정 파일, CI 로그에 원본 키를 넣지 않는다.
-
-- `POST /v1/apple/start`는 5분간 유효한 로그인 요청을 만든다. 네이티브 앱은 nonce를 Apple 인증 요청에 사용한다. 웹은 [Apple 인증 코드 흐름](https://developer.apple.com/documentation/signinwithapplerestapi/request-an-authorization-to-the-sign-in-with-apple-server.)으로 시스템 브라우저를 열고, 콜백이 state를 확인한 뒤 Apple 토큰 엔드포인트에서 인증 코드를 교환한다.
-- [Apple ID 토큰 검증](https://developer.apple.com/documentation/signinwithapple/verifying-a-user) 시 공개 키, 서명, issuer, audience, 발급·만료 시간, nonce와 sub를 확인한다. 웹에서는 콜백 화면의 일회용 번호와 앱이 가진 proof가 모두 필요하다. `POST /v1/apple/finish`가 로그인 요청을 한 번만 소비하고 30일짜리 기기 세션을 발급한다. 발급한 세션은 별도 로그아웃 또는 만료 때까지 유효하다. Apple의 권한 철회 알림을 실시간으로 처리하지 않는다.
-- D1의 `vaults.owner_hash`는 검증한 sub에서 만든 해시다. 이메일이나 사용자 이름으로 합치지 않는다. Apple 보관함의 모든 읽기와 변경에 기존 Bearer 인증 토큰과 `X-UniOTP-Session` 헤더가 모두 필요하다. 해당 계정의 최초 POST는 초대 없이 허용한다. 기존 초대 방식은 owner가 NULL인 행에만 접근한다.
-- 새 기기는 P-256 임시 공개 키를 `request`로 올린다. 두 기기는 공개 키의 SHA-256 앞 6바이트를 12자리 16진수로 표시한다. 사용자가 일치 여부를 확인하고 승인한 후에만 연결된 기기가 복구 키를 암호화한다. 두 기기는 ECDH 공유 비밀로 HKDF-SHA256을 적용한다. salt는 UTF-8 `UniOTP/approval/v1`, info와 AES-GCM의 AAD는 요청 ID의 UTF-8 문자열이다. 암호문은 송신 기기의 X9.63 공개 키 65바이트, nonce 12바이트, 암호화된 키 32바이트, 태그 16바이트 순서로 결합해 Base64로 전달한다. `receive`는 요청한 세션만 사용할 수 있다.
-- `pending`, `approve`는 이미 연결된 기기의 보관함 인증 토큰도 확인한다. `logout`은 기기 세션과 그 세션의 승인 요청을 삭제한다. 만료된 세션 및 승인 요청은 조회 시 거부하고 다음 로그인 시작 때 정리한다.
+- Resend에 발신 도메인을 인증하고 `wrangler.jsonc`의 `MAIL_FROM`에 발신 주소를 설정한다. 키는 `npx wrangler secret put RESEND_API_KEY`로 등록한다. 현재 발신 주소는 `noreply@unilab.kr`이다. 원본 키는 소스나 로그에 넣지 않는다.
+- 앱은 `POST /v1/account/begin`으로 10분간 유효한 로그인 요청을 만든다. 앱에서 발급받은 증명은 메모리에만 유지한다. 가입과 비밀번호 재설정은 `mail`로 이메일 인증 번호를 받는다. 앱이 `password` 인증을 마치면 `redeem`으로 30일 세션을 받는다. 이전 브라우저 버전의 `start`와 `finish`는 호환을 위해 유지한다.
+- 비밀번호를 재설정하면 해당 계정의 기존 로그인 세션과 인증 요청이 만료된다. 보관함과 기기에서 관리하는 복구 키는 유지된다.
+- D1은 이메일, 비밀번호 검증 정보, 세션 해시를 보관한다. 복구 키는 기기에서 관리한다. `devices`, `revoke`, `logout`은 로그인 세션을 관리한다. 새 기기는 `request`로 승인을 요청하고 `receive`로 암호화된 복구 키를 받는다. `pending`, `approve`에는 연결된 기기의 보관함 인증 토큰도 필요하다.
+- `0003_accounts.sql`은 기존 보관함을 변경하지 않는다. `migrate`는 기존 세션, 보관함 인증 토큰, 새 계정 세션을 확인한 뒤 기존 행의 소유자만 교체한다. `apple_sessions` 테이블 이름은 이전 버전과의 호환을 위해 유지한다. [이전 절차](../clients/README.md)를 따른다.
+- 실제 로그인은 운영 호스트에 고정되어 있다. 호스트 변경 시 서버의 허용 출처, 각 앱의 허용 URL을 함께 검토한다.
 
 ## 설치 및 검증
 
@@ -51,11 +50,11 @@ npm run interop:remote
 
 ## API
 
-모든 보관함 요청은 HTTPS의 `/v1/vault`를 사용한다. `Authorization: Bearer <64자리 소문자 hex 인증 토큰>`을 헤더에 넣는다. URL, 쿼리, 로그에 키를 기록하지 않는다. 본문이 있으면 `Content-Type: application/octet-stream`을 사용한다. 버전은 큰따옴표로 감싼 양의 정수 ETag다.
+계정에 연결된 보관함은 모든 요청에 `X-UniOTP-Session`이 필요하다. 모든 보관함 요청은 HTTPS의 `/v1/vault`를 사용한다. `Authorization: Bearer <64자리 소문자 hex 인증 토큰>`을 헤더에 넣는다. URL, 쿼리, 로그에 키를 기록하지 않는다. 본문이 있으면 `Content-Type: application/octet-stream`을 사용한다. 버전은 큰따옴표로 감싼 양의 정수 ETag다.
 
 | 메서드 | 추가 헤더 | 본문 | 성공 |
 |---|---|---|---|
-| POST | `X-UniOTP-Invite` | 버전 1 암호문 | 201, ETag `"1"` |
+| POST | `X-UniOTP-Session` 또는 기존 `X-UniOTP-Invite` | 버전 1 암호문 | 201, ETag `"1"` |
 | GET | 선택 사항인 `If-None-Match` | 없음 | 200 및 암호문 또는 304 |
 | PUT | 현재 버전 `If-Match` | 다음 버전 암호문 | 204 및 새 ETag |
 | DELETE | 현재 버전 `If-Match` | 없음 | 204, 서버의 해당 행 삭제 |
@@ -93,7 +92,7 @@ npm run interop:remote
 
 ## 운영상 한계
 
-- 초대 방식에서는 복구 키를 가진 기기가 읽기, 수정, 삭제할 수 있다. Apple 보관함은 같은 Apple 계정의 세션도 요구한다. 서버에서 복구 키를 재발급하거나 특정 기기만 차단하는 기능은 없다. 복구 키 유출 시 별도 키와 새 초대로 보관함을 이전하고 영향을 받은 서비스의 OTP도 재등록해야 한다.
+- 초대 방식에서는 복구 키를 가진 기기가 읽기, 수정, 삭제할 수 있다. 계정에 연결된 보관함은 세션도 요구한다. 기기별 로그아웃은 해당 세션의 서버 접근을 차단하며 기기에 남은 복사본은 삭제하지 않는다. 복구 키 유출 시 별도 키와 새 초대로 보관함을 이전하고 영향을 받은 서비스의 OTP도 재등록해야 한다.
 - Worker는 인증 토큰과 암호문 크기, 요청 시점 등의 메타데이터를 볼 수 있다. 암호문 내용의 유효성은 클라이언트가 검사한다. 토큰 유출만으로도 데이터 변경과 삭제가 가능하므로 요청 헤더를 로깅하지 않는다.
 - 클라이언트는 마지막으로 확인한 버전을 보존해야 과거 버전으로의 회귀를 감지할 수 있다. 최초 연결 기기는 별도의 신뢰 기준이 없다. 삭제한 보관함의 복구 키를 재사용하지 않는다.
 - DELETE는 현재 D1 행을 삭제한다. 과거 백업의 즉시 제거를 보장하지 않는다. 동기화는 별도 복구 수단을 대체하지 않는다.

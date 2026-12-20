@@ -1,6 +1,6 @@
-import {apple, digest, sessionFor, type AppleEnv} from './apple'
+import {account, digest, sessionFor, type AccountEnv} from './account'
 
-interface Env extends AppleEnv {
+interface Env extends AccountEnv {
   DB: D1Database
   REQUESTS: RateLimit
   CREATIONS: RateLimit
@@ -65,16 +65,16 @@ async function handle(request: Request, env: Env) {
   if (url.pathname === "/health" && method === "GET") {
     return Response.json({ ok: true, protocol: 1 }, { headers })
   }
-  const action = url.pathname.match(/^\/v1\/apple\/([a-z]+)$/)?.[1]
+  const action = url.pathname.match(/^\/v1\/account\/([a-z]+)$/)?.[1]
   if ((!action && url.pathname !== "/v1/vault") || url.search) fail(404, "not_found")
   if (!methods.includes(method)) fail(405, "method_not_allowed", { Allow: methods.join(", ") })
 
   const key = request.headers.get("CF-Connecting-IP") ?? "local"
   if (!(await env.REQUESTS.limit({ key })).success ||
-      (method === "POST" && (!action || action === "start" || action === "request") && !(await env.CREATIONS.limit({ key })).success)) {
+      (method === "POST" && (!action || action === "start" || action === "begin" || action === "request") && !(await env.CREATIONS.limit({ key })).success)) {
     fail(429, "rate_limited", { "Retry-After": "60" })
   }
-  if (action) return apple(request,env,action)
+  if (action) return account(request,env,action)
   const owner = request.headers.has('X-UniOTP-Session') ? (await sessionFor(request,env)).owner : null
   const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("Authorization") ?? "")
   if (!token) fail(401, "bearer_required", { "WWW-Authenticate": "Bearer" })
