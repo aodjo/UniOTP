@@ -163,6 +163,11 @@ struct AccountSignInView<Heading: View>: View {
                 .font(.body)
                 .frame(maxWidth:.infinity)
                 .padding(.vertical, 4)
+                #if os(iOS)
+                if resetEmail == nil {
+                    PrivacyPolicyLink()
+                }
+                #endif
             }
         }
         .disabled(operation != nil)

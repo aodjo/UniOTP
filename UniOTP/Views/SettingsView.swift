@@ -8,6 +8,14 @@
 import SwiftUI
 import SwiftData
 
+#if os(iOS)
+struct PrivacyPolicyLink: View {
+    var body: some View {
+        Link("개인정보 처리방침", destination: URL(string: "https://uniotp-sync.aod-jo.workers.dev/privacy")!)
+    }
+}
+#endif
+
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.requiresAuthenticationKey)
@@ -78,6 +86,9 @@ struct SettingsView: View {
                 }
                 Section("About") {
                     ReleaseSettings()
+                    #if os(iOS)
+                    PrivacyPolicyLink()
+                    #endif
                 }
             }
             .navigationTitle("Settings")
