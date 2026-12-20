@@ -8,6 +8,9 @@
 
 import SwiftUI
 import SwiftData
+#if os(macOS)
+import UniformTypeIdentifiers
+#endif
 
 struct AddAccountView: View {
     @Environment(\.dismiss) private var dismiss
@@ -24,6 +27,10 @@ struct AddAccountView: View {
 
     @State private var errorMessage: String?
     @State private var showingScanner = true
+    #if os(macOS)
+    @State private var showingQRImporter = false
+    @State private var isDropTargeted = false
+    #endif
 
     private var trimmedIssuer: String {
         issuer.trimmingCharacters(in: .whitespaces)
@@ -136,6 +143,21 @@ struct AddAccountView: View {
                     } label: {
                         Label("Scan QR code", systemImage: "qrcode.viewfinder")
                     }
+                    #else
+                    Button {
+                        showingQRImporter = true
+                    } label: {
+                        Label("Open QR code image…", systemImage: "qrcode.viewfinder")
+                    }
+                    Button {
+                        pasteQRImage()
+                    } label: {
+                        Label("Paste QR code image", systemImage: "photo.on.rectangle")
+                    }
+                    #endif
+                } footer: {
+                    #if os(macOS)
+                    Text("You can also drag a QR code image onto this window.")
                     #endif
                 }
 
@@ -149,6 +171,23 @@ struct AddAccountView: View {
             .navigationTitle("Add Account")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #else
+            .formStyle(.grouped)
+            .fileImporter(
+                isPresented: $showingQRImporter,
+                allowedContentTypes: QRImageDecoder.supportedTypes
+            ) { result in
+                handleQRImport(result)
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                guard let url = urls.first else { return false }
+                return importQRImage(at: url)
+            } isTargeted: { isDropTargeted = $0 }
+            .overlay {
+                if isDropTargeted {
+                    dropHighlight
+                }
+            }
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -224,6 +263,54 @@ struct AddAccountView: View {
             showingScanner = true
         }
     }
+
+    #if os(macOS)
+    private var dropHighlight: some View {
+        RoundedRectangle(cornerRadius: 12)
+            .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8]))
+            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                Label("Drop a QR code image", systemImage: "qrcode.viewfinder")
+                    .font(.headline)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .background(.thinMaterial, in: Capsule())
+            }
+            .padding(8)
+            .allowsHitTesting(false)
+    }
+
+    private func pasteQRImage() {
+        guard QRImageDecoder.pasteboardHasImage else {
+            errorMessage = String(localized: "There is no image on the clipboard.")
+            return
+        }
+        guard let payload = QRImageDecoder.decodeFromPasteboard() else {
+            errorMessage = String(localized: "No QR code was found in that image.")
+            return
+        }
+        applyURI(from: payload)
+    }
+
+    private func handleQRImport(_ result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            _ = importQRImage(at: url)
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    @discardableResult
+    private func importQRImage(at url: URL) -> Bool {
+        guard let payload = QRImageDecoder.decode(contentsOf: url) else {
+            errorMessage = String(localized: "No QR code was found in that image.")
+            return false
+        }
+        applyURI(from: payload)
+        return true
+    }
+    #endif
 
     private func applyURI(from string: String) {
         guard let uri = OTPAuthURI(string: string) else {

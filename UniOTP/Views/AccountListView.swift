@@ -10,7 +10,10 @@ import SwiftData
 
 struct AccountListView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \OTPAccount.sortIndex) private var accounts: [OTPAccount]
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \OTPAccount.sortIndex) private var storedAccounts: [OTPAccount]
+    private let updates = CloudAccountUpdates.shared
+    private var accounts: [OTPAccount] { updates.visible(storedAccounts) }
 
     @State private var showingAddSheet = false
     @State private var copiedAccountID: PersistentIdentifier?
@@ -18,6 +21,7 @@ struct AccountListView: View {
     @State private var clipboardClearTask: Task<Void, Never>?
     @State private var accountToDelete: OTPAccount?
     @State private var showingDeleteAlert = false
+    @State private var showingSaveError = false
     @State private var showingSettings = false
 
     @AppStorage(AppSettings.clearsClipboardKey)
@@ -36,8 +40,25 @@ struct AccountListView: View {
                 }
             }
             .navigationTitle("UniOTP")
+            .task(id: scenePhase) {
+                if scenePhase == .active { await updates.refreshWhileVisible() }
+            }
+            .refreshable { await updates.refreshAndWait() }
+            .alert("Couldn’t save changes. Try again.", isPresented: $showingSaveError) {
+                Button("OK", role: .cancel) {}
+            }
             .toolbar {
                 #if os(iOS)
+                if updates.failed || accounts.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            updates.refresh()
+                        } label: {
+                            Label("Refresh from iCloud", systemImage: updates.failed ? "icloud.slash" : "arrow.clockwise")
+                        }
+                        .disabled(updates.refreshing)
+                    }
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         showingSettings = true
@@ -87,6 +108,7 @@ struct AccountListView: View {
                         Label("Delete", systemImage: "trash")
                     }
                     .tint(.red)
+                    .disabled(account.modelContext == nil)
                 }
                 .swipeActions(edge: .leading, allowsFullSwipe: false) {
                     Button {
@@ -172,25 +194,36 @@ struct AccountListView: View {
     }
 
     private func promptDelete(at offsets: IndexSet) {
-        guard let index = offsets.first else { return }
+        let accounts = self.accounts
+        guard let index = offsets.first, accounts.indices.contains(index),
+              accounts[index].modelContext != nil else { return }
         accountToDelete = accounts[index]
         showingDeleteAlert = true
     }
 
     private func deleteAccount(_ account: OTPAccount) {
-        account.removeSecret()
-        withAnimation(.smooth(duration: 0.35)) {
-            modelContext.delete(account)
+        guard account.modelContext === modelContext else { return }
+        let id = account.secretID
+        do {
+            try withAnimation(.smooth(duration: 0.35)) {
+                try account.deleteAndSave(in: modelContext)
+            }
+            updates.deletedLocally(id)
+        } catch {
+            showingSaveError = true
         }
     }
 
     private func moveAccounts(from source: IndexSet, to destination: Int) {
         var reordered = accounts
+        guard source.allSatisfy({ reordered.indices.contains($0) }),
+              (0...reordered.count).contains(destination) else { return }
         reordered.move(fromOffsets: source, toOffset: destination)
         updateSortIndexes(for: reordered)
     }
 
     private func reorderAccount(withID draggedID: String, relativeTo target: OTPAccount) -> Bool {
+        let accounts = self.accounts
         guard let sourceIndex = accounts.firstIndex(where: { $0.secretID == draggedID }),
               let targetIndex = accounts.firstIndex(where: { $0 === target }),
               sourceIndex != targetIndex else {
@@ -200,13 +233,19 @@ struct AccountListView: View {
         var reordered = accounts
         let destination = targetIndex > sourceIndex ? targetIndex + 1 : targetIndex
         reordered.move(fromOffsets: IndexSet(integer: sourceIndex), toOffset: destination)
-        updateSortIndexes(for: reordered)
-        return true
+        return updateSortIndexes(for: reordered)
     }
 
-    private func updateSortIndexes(for reordered: [OTPAccount]) {
-        for (index, account) in reordered.enumerated() {
-            account.sortIndex = index
+    @discardableResult
+    private func updateSortIndexes(for reordered: [OTPAccount]) -> Bool {
+        guard reordered.allSatisfy({ $0.modelContext === modelContext }) else { return false }
+        do {
+            try OTPAccount.saveOrder(reordered, in: modelContext)
+            updates.reorderedLocally(reordered)
+            return true
+        } catch {
+            showingSaveError = true
+            return false
         }
     }
 }

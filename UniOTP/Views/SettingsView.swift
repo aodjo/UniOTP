@@ -24,12 +24,29 @@ struct SettingsView: View {
     @AppStorage(AppSettings.iCloudKeychainBackupKey)
     private var iCloudKeychainBackup = true
 
+    #if os(macOS)
+    @AppStorage(AppSettings.showsMenuBarExtraKey)
+    private var showsMenuBarExtra = true
+    #endif
+
     @State private var showingDisableBackupAlert = false
     @State private var backupErrorMessage: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                #if os(macOS)
+                Section {
+                    Toggle(isOn: $showsMenuBarExtra) {
+                        Label("Show in Menu Bar", systemImage: "menubar.arrow.up.rectangle")
+                    }
+                } header: {
+                    Text("General")
+                } footer: {
+                    Text("Keeps your codes one click away from the status bar.")
+                }
+                #endif
+
                 Section {
                     Toggle(isOn: $requiresAuthentication) {
                         Label("Require Authentication", systemImage: "lock.shield")
@@ -49,7 +66,11 @@ struct SettingsView: View {
                 } header: {
                     Text("Security")
                 } footer: {
+                    #if os(macOS)
+                    Text("Authentication uses Touch ID or your Mac password. Clipboard contents are only cleared if they have not changed.")
+                    #else
                     Text("Authentication uses Face ID, Touch ID, or your device passcode. Clipboard contents are only cleared if they have not changed.")
+                    #endif
                 }
 
                 Section {

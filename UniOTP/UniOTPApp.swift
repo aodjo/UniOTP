@@ -11,6 +11,14 @@ import LocalAuthentication
 
 @main
 struct UniOTPApp: App {
+    #if os(macOS)
+    /// One window, addressable from the menu bar item.
+    static let mainWindowID = "main"
+    @NSApplicationDelegateAdaptor(DesktopSyncDelegate.self) private var syncDelegate
+    #elseif os(iOS)
+    @UIApplicationDelegateAdaptor(MobileSyncDelegate.self) private var syncDelegate
+    #endif
+
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppSettings.requiresAuthenticationKey)
     private var requiresAuthentication = true
@@ -18,6 +26,14 @@ struct UniOTPApp: App {
     private var hasCompletedOnboarding = false
 
     @State private var isUnlocked = false
+
+    #if os(macOS)
+    @AppStorage(AppSettings.showsMenuBarExtraKey)
+    private var showsMenuBarExtra = true
+    /// Lives on the app so File ▸ New Account can open the sheet in the window.
+    @State private var showingAddSheet = false
+    #endif
+
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             OTPAccount.self,
@@ -50,87 +66,117 @@ struct UniOTPApp: App {
     }()
 
     var body: some Scene {
-        WindowGroup {
-            Group {
-                if !hasCompletedOnboarding {
-                    OnboardingView {
-                        withAnimation(.smooth(duration: 0.45)) {
-                            hasCompletedOnboarding = true
-                        }
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                } else {
-                    #if os(macOS)
-                    if isUnlocked || !requiresAuthentication {
-                        DesktopAccountListView()
-                    } else {
-                        DesktopLockScreenView(isUnlocked: $isUnlocked)
-                    }
-                    #else
-                    if isUnlocked || !requiresAuthentication {
-                        AccountListView()
-                    } else {
-                        LockScreenView(isUnlocked: $isUnlocked)
-                    }
-                    #endif
-                }
-            }
-            #if os(macOS)
-            .frame(minWidth: 360, maxWidth: 360, minHeight: 520, maxHeight: 520)
-            #endif
-            .onChange(of: scenePhase) { oldPhase, newPhase in
-                if newPhase == .background && requiresAuthentication {
-                    isUnlocked = false
-                }
-            }
-            .onAppear {
-                if !requiresAuthentication {
-                    isUnlocked = true
-                }
-            }
-            .onChange(of: requiresAuthentication) { _, isRequired in
-                if !isRequired {
-                    isUnlocked = true
-                }
-            }
+        #if os(macOS)
+        Window("UniOTP", id: Self.mainWindowID) {
+            rootView
+                .frame(minWidth: 380, minHeight: 440)
         }
         .modelContainer(sharedModelContainer)
-        #if os(macOS)
-        .defaultSize(width: 360, height: 520)
-        .windowResizability(.contentSize)
-        #endif
+        .defaultSize(width: 420, height: 580)
+        .commands { desktopCommands }
 
-        #if os(macOS)
         Settings {
             SettingsView()
                 .modelContainer(sharedModelContainer)
         }
+
+        MenuBarExtra(
+            "UniOTP",
+            systemImage: "lock.shield.fill",
+            isInserted: $showsMenuBarExtra
+        ) {
+            MenuBarCodesView(isUnlocked: $isUnlocked)
+                .modelContainer(sharedModelContainer)
+        }
+        .menuBarExtraStyle(.window)
+        #else
+        WindowGroup {
+            rootView
+        }
+        .modelContainer(sharedModelContainer)
         #endif
     }
-}
 
-#if os(macOS)
-private struct DesktopLockScreenView: View {
-    @Binding var isUnlocked: Bool
-
-    var body: some View {
-        NavigationStack {
-            LockScreenView(isUnlocked: $isUnlocked)
-                .navigationTitle("UniOTP")
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {} label: {
-                            Label("Add Account", systemImage: "plus")
-                        }
-                        .hidden()
-                        .disabled(true)
-                        .accessibilityHidden(true)
-                    }
-                }
+    @ViewBuilder
+    private var rootView: some View {
+        Group {
+            if !hasCompletedOnboarding {
+                onboarding
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            } else if isUnlocked || !requiresAuthentication {
+                mainContent
+            } else {
+                LockScreenView(isUnlocked: $isUnlocked)
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background && requiresAuthentication {
+                isUnlocked = false
+            }
+        }
+        .onAppear {
+            if !requiresAuthentication {
+                isUnlocked = true
+            }
+        }
+        .onChange(of: requiresAuthentication) { _, isRequired in
+            if !isRequired {
+                isUnlocked = true
+            }
         }
     }
+
+    @ViewBuilder
+    private var onboarding: some View {
+        let finish = {
+            withAnimation(.smooth(duration: 0.45)) {
+                hasCompletedOnboarding = true
+            }
+        }
+        #if os(macOS)
+        DesktopOnboardingView(onContinue: finish)
+        #else
+        OnboardingView(onContinue: finish)
+        #endif
+    }
+
+    @ViewBuilder
+    private var mainContent: some View {
+        #if os(macOS)
+        DesktopAccountListView(showingAddSheet: $showingAddSheet)
+        #else
+        AccountListView()
+        #endif
+    }
+
+    #if os(macOS)
+    /// Desktop apps are expected to work from the keyboard and the menu bar.
+    @CommandsBuilder
+    private var desktopCommands: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Account") {
+                showingAddSheet = true
+            }
+            .keyboardShortcut("n")
+            .disabled(!hasCompletedOnboarding || isLockedOut)
+        }
+
+        CommandGroup(after: .newItem) {
+            Divider()
+            Button("Lock Now") {
+                isUnlocked = false
+            }
+            .keyboardShortcut("l")
+            .disabled(!requiresAuthentication || isLockedOut)
+        }
+    }
+
+    /// True while the lock screen is covering the window.
+    private var isLockedOut: Bool {
+        requiresAuthentication && !isUnlocked
+    }
+    #endif
 }
-#endif
 
 struct LockScreenView: View {
     @Binding var isUnlocked: Bool
@@ -169,9 +215,11 @@ struct LockScreenView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(iOS)
         .background(Color(uiColor: .systemBackground))
+        #else
+        .background(Color(nsColor: .windowBackgroundColor))
         #endif
         .onAppear(perform: authenticate)
-        .onChange(of: scenePhase) { oldPhase, newPhase in
+        .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active && !isUnlocked {
                 authenticate()
             }

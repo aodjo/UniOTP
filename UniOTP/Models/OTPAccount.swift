@@ -127,6 +127,14 @@ extension OTPAccount {
             sortIndex: sortIndex
         )
         context.insert(model)
+        do {
+            // Hand the change to CloudKit mirroring before dismissing the sheet.
+            try context.save()
+        } catch {
+            context.delete(model)
+            KeychainStore.delete(id: secretID)
+            throw error
+        }
         return model
     }
 
@@ -149,9 +157,30 @@ extension OTPAccount {
         )
     }
 
-    /// Deletes the account's secret from the Keychain. Call before removing the
-    /// model from its context.
-    func removeSecret() {
-        KeychainStore.delete(id: secretID)
+    func deleteAndSave(in context: ModelContext) throws {
+        guard modelContext === context else { return }
+        let id = secretID
+        if context.hasChanges { try context.save() }
+        do {
+            context.delete(self)
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+        KeychainStore.delete(id: id)
+    }
+
+    static func saveOrder(_ accounts: [OTPAccount], in context: ModelContext) throws {
+        if context.hasChanges { try context.save() }
+        do {
+            for (index, account) in accounts.enumerated() where account.sortIndex != index {
+                account.sortIndex = index
+            }
+            if context.hasChanges { try context.save() }
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 }
