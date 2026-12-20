@@ -76,11 +76,14 @@ struct DesktopAccountListView: View {
                     .frame(minWidth: 520, minHeight: 660)
             }
             .overlay(alignment: .bottom) {
-                if copier.copiedAccountID != nil {
-                    copiedToast
+                ZStack {
+                    if copier.copiedAccountID != nil {
+                        copiedToast
+                    }
                 }
+                .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: copier.copiedAccountID != nil)
+                .allowsHitTesting(false)
             }
-            .animation(.smooth(duration: 0.25), value: copier.copiedAccountID)
             .background(copyCommand)
         }
         .modifier(DeviceApprovalPrompt(enabled: !showingAddSheet && !showingDeleteAlert && !showingSaveError,

@@ -3,24 +3,22 @@
 //  UniOTP
 //
 //  A single account row: issuer/account, live code, and a countdown ring.
-//  On the Mac the row also reacts to the pointer, since "tap the code to copy"
-//  isn't a discoverable affordance with a cursor.
+//  On Mac the copy indicator and countdown have separate, stable positions.
 //
 
 import SwiftUI
 
 struct AccountRowView: View {
     let account: OTPAccount
-    /// Shows a confirmation in place of the countdown right after a copy.
+    /// Shows a short confirmation after a copy.
     var isCopied: Bool = false
     /// Set for the highlighted row of a selectable list, where the accent
     /// colour would otherwise sit on the accent-coloured selection fill.
     var isOnSelectionFill: Bool = false
     var onCopy: (String) -> Void
 
-    #if os(macOS)
-    @State private var isHovering = false
-    #endif
+    // Rebuilding the row after selection or sync must not shift its tick.
+    private static let tickStart = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970))
 
     private func codeColor(remaining: Int) -> Color {
         if isOnSelectionFill {
@@ -34,7 +32,7 @@ struct AccountRowView: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.periodic(from: Self.tickStart, by: 1)) { context in
             let now = context.date
             let code = account.code(at: now)
             let remaining = account.secondsRemaining(at: now)
@@ -52,17 +50,39 @@ struct AccountRowView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    Text(account.formattedCode(at: now))
-                        .font(.system(.title2, design: .rounded).weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(codeColor(remaining: remaining))
-                        .contentTransition(.numericText())
-                        .animation(.default, value: code)
+                    HStack(spacing: 7) {
+                        Text(account.formattedCode(at: now))
+                            .font(.system(.title2, design: .rounded).weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(codeColor(remaining: remaining))
+                            .contentTransition(.numericText())
+                            .animation(.default, value: code)
+                        #if os(macOS)
+                        Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(isCopied ? accentOnBackground : accentOnBackground.opacity(0.72))
+                            .frame(width: 16, height: 16)
+                            .accessibilityLabel(isCopied ? "Copied" : "Copy Code")
+                        #endif
+                    }
                 }
 
                 Spacer()
 
-                trailingAccessory(remaining: remaining, progress: progress, code: code)
+                #if os(macOS)
+                countdown(remaining: remaining, progress: progress)
+                #else
+                if isCopied {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.green)
+                        .frame(width: 30, height: 30)
+                        .transition(.scale.combined(with: .opacity))
+                        .accessibilityLabel("Copied")
+                } else {
+                    countdown(remaining: remaining, progress: progress)
+                }
+                #endif
             }
             .contentShape(Rectangle())
             .onTapGesture {
@@ -76,44 +96,8 @@ struct AccountRowView: View {
         }
         .padding(.vertical, 6)
         #if os(macOS)
-        .onHover { isHovering = $0 }
+        .help("Copy Code")
         #endif
-    }
-
-    @ViewBuilder
-    private func trailingAccessory(
-        remaining: Int,
-        progress: Double,
-        code: String
-    ) -> some View {
-        if isCopied {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.title3)
-                .foregroundStyle(.green)
-                .frame(width: 30, height: 30)
-                .transition(.scale.combined(with: .opacity))
-                .accessibilityLabel("Copied")
-        } else {
-            #if os(macOS)
-            if isHovering {
-                Button {
-                    onCopy(code)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                        .frame(width: 30, height: 30)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(accentOnBackground)
-                .help("Copy Code")
-                .accessibilityLabel("Copy Code")
-            } else {
-                countdown(remaining: remaining, progress: progress)
-            }
-            #else
-            countdown(remaining: remaining, progress: progress)
-            #endif
-        }
     }
 
     private var monogram: some View {
